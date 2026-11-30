@@ -1,0 +1,25 @@
+name: proceso-judicial
+# Cada dos días (7:00 a.m. Bogotá) consulta un proceso en la Rama Judicial y
+# manda a Telegram la última actuación; con 🔔 si hay actuaciones nuevas.
+#
+# Secretos: RADICADO (número de 23 dígitos), TELEGRAM_TOKEN, TELEGRAM_CHAT_ID
+# (los dos últimos son los mismos de trm-dolar y sofia-vigia).
+on:
+  schedule:
+    - cron: '0 12 */2 * *'
+  workflow_dispatch:
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Consultar el proceso
+        env:
+          RADICADO:         ${{ secrets.RADICADO }}
+          TELEGRAM_TOKEN:   ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python .github/scripts/proceso_judicial.py
