@@ -329,7 +329,7 @@ footer{padding:16px 15px calc(20px + env(safe-area-inset-bottom));text-align:cen
    que la app se vigila sola: cada 5 minutos se pide a si misma sin cache y
    compara. Si cambio, avisa — no recarga sola, porque recargar en mitad de una
    llamada le borraria el panel del interesado a quien esta escribiendo. */
-const VER='20261201-filtro-nicho';
+const VER='20261201-tablero-personal';
 const SB='https://fnayedgvamxktxfvywwl.supabase.co';
 const K='sb_publishable_NVTYNkJ0V6obLwgwjXza1g_3Ihp-xMv';
 const H={apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'};
@@ -2376,7 +2376,12 @@ async function sincronizar(){
   mirarVersion();                                   // se vigila sola, sin molestar
   cargarInteresados();                              // los que quedaron por trabajar
 
-  const todos=Object.values(real).sort((a,b)=>b.plata-a.plata||b.llamadas-a.llamadas);
+  /* TABLERO PERSONAL (1-dic-2026, José): cada telemercaderista ve SOLO su fila. Las demás no le salen
+     (ni nombre, ni plata, ni cuántas hay en la red). El supervisor (nivel asesor) sigue viendo a todas. */
+  const todosRed=Object.values(real).sort((a,b)=>b.plata-a.plata||b.llamadas-a.llamadas);
+  const esMia=a=>(a.id&&YO.id&&a.id===YO.id)||(!a.id&&a.agente===YO.nombre);
+  let todos=esAdmin()?todosRed:todosRed.filter(esMia);
+  if(!esAdmin()&&!todos.length) todos=[{id:YO.id||null,agente:YO.nombre,llamadas:0,plata:0}];
   /* RENDIMIENTO POR HORA (24-nov-2026, José): solo el supervisor (nivel asesor, entra como Gloria) ve debajo de la plata de cada una
      cuánto lleva trabajado hoy y cuánto le está rindiendo la hora (plata del día ÷ horas marcadas, misma cuenta de mkr_tiempo_trabajo).
      Las telemercaderistas no lo ven. Se consulta a lo sumo una vez por minuto por persona. */
@@ -2392,7 +2397,7 @@ async function sincronizar(){
       <div class="pl mono">${cop(a.plata)}${rend}</div>
     </div>`;}).join('')||'<div class="vacio" style="padding:22px">Nadie ha marcado hoy.</div>';
   const activas=todos.filter(a=>a.llamadas>0).length;
-  $('rkInfo').textContent=todos.length+' en la red · '+activas+(activas===1?' marcando':' marcando');
+  $('rkInfo').textContent=esAdmin()?(todos.length+' en la red · '+activas+(activas===1?' marcando':' marcando')):'tu día';
   $('rkTot').innerHTML='Solo cuenta lo validado · total del día <b style="color:var(--dim)">'+
     cop(todos.reduce((s,a)=>s+a.plata,0))+'</b>';
 }
