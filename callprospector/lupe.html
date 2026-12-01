@@ -330,7 +330,7 @@ footer{padding:16px 15px calc(20px + env(safe-area-inset-bottom));text-align:cen
    que la app se vigila sola: cada 5 minutos se pide a si misma sin cache y
    compara. Si cambio, avisa — no recarga sola, porque recargar en mitad de una
    llamada le borraria el panel del interesado a quien esta escribiendo. */
-const VER='20261201-pantalla-limpia';
+const VER='20261201-panel-oculto';
 const SB='https://fnayedgvamxktxfvywwl.supabase.co';
 const K='sb_publishable_NVTYNkJ0V6obLwgwjXza1g_3Ihp-xMv';
 const H={apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'};
@@ -467,8 +467,8 @@ function porHora(b){ b=b||BASE; return !!(b && b.pago==='hora'); }
    Ya no hay pago por hora ni bono de venta: la base pasa todas las bases a pago='llamada' sola, a la medianoche.
    La cotización deja de depender de "por hora": la tienen todas las bases menos las de Smart. Ver _PLAYBOOK/mkr_pago_nuevo_20261112.sql. */
 function conCotiz(b){ b=b||BASE; return !!(b && !['smart','sole'].includes(b.cliente||'')); }   // Smart y Solé no cotizan: solo Interesado (1-dic-2026, José)
-/* LO QUE PAGA (1-dic-2026, José): la pantalla de las telemercaderistas va limpia, sin precios en los botones ni el panel «Lo que paga esta base».
-   Solo el supervisor (nivel asesor, Gloria) lo ve. */
+/* LO QUE PAGA (1-dic-2026, José): los precios de los botones SÍ se ven; solo el panel «Lo que paga esta base» se oculta a las telemercaderistas.
+   Lo ve únicamente el supervisor (nivel asesor, Gloria). */
 function verPago(){ return !!(YO && YO.nivel==='asesor'); }
 let BONOS={};   // llamada_id -> {cotizacion:true, venta:true}
 async function cargarBonos(filas){
@@ -1166,7 +1166,7 @@ function render(){
   const t=tarifas();
   const btn=(k,full)=>{
     const una=BOTONERA.some(f=>f.length===1&&f[0]===k);
-    const pie = !verPago() ? '' : (k==='Cambio de base' ? 'no paga' : cop(t[k]));
+    const pie = k==='Cambio de base' ? 'no paga' : cop(t[k]);
     return `<button class="b-${k.replace(/\s/g,'')}${una?' full':''}" title="${esc((CUANDO[k]||[''])[0])}" onclick="marcar('${esc(k).replace(/'/g,'')}')">
       ${ICONO[k]||''} ${esc(k)}<small>${pie}</small></button>`;
   };
@@ -1996,7 +1996,7 @@ function abrirPanel(fila,l,tarifa){
   c.innerHTML=`<div class="pan">
     <h5>📋 Datos del interesado</h5>
     <div class="ps">Sin contacto no se puede vender, y por eso <b>este resultado todavía no paga</b>.
-      ${verPago()?'Guarda los datos y se te abonan '+cop(tarifa)+'.':'Guarda los datos.'}</div>
+      Guarda los datos y se te abonan ${cop(tarifa)}.</div>
     <input id="pC" placeholder="Nombre de quien contestó" value="${esc(l.contacto||'')}">
     <!-- El WhatsApp viene puesto con el numero que se acaba de marcar: es al que
          se llamo, y hacerla teclear lo que ya esta en pantalla cuesta tiempo que
@@ -2009,7 +2009,7 @@ function abrirPanel(fila,l,tarifa){
          datos ya le ponia $0 a ese bono; esto quita la casilla para que ni siquiera se pueda marcar. -->
     ${conCotiz()?`<label style="display:flex;gap:9px;align-items:center;margin:4px 0 8px;font-size:13.5px;font-weight:700;cursor:pointer">
       <input type="checkbox" id="pCot" style="width:20px;height:20px;accent-color:#22c55e" onchange="const q=$('pParesBox'); if(q){ q.style.display=this.checked?'block':'none'; if(this.checked) $('pPares').focus(); }">
-      📄 Pidió cotización${(verPago()&&+tarifas()['Cotización']||0)>0?` <small style="font-weight:500;opacity:.75">(+${cop(tarifas()['Cotización'])})</small>`:''}</label>
+      📄 Pidió cotización${(+tarifas()['Cotización']||0)>0?` <small style="font-weight:500;opacity:.75">(+${cop(tarifas()['Cotización'])})</small>`:''}</label>
     <div id="pParesBox" style="display:none;margin:0 0 8px">
       <input id="pPares" type="number" inputmode="numeric" min="1" step="1" placeholder="¿Cuántos pares quiere cotizar?">
     </div>`:''}
@@ -2019,7 +2019,7 @@ function abrirPanel(fila,l,tarifa){
          dieron; mandar la informacion es el paso siguiente y lo hace quien
          corresponda desde la lista de Interesados. -->
     <button class="cat" onclick="guardarPanel('${fila.id}',${tarifa})">💾 Guardar
-      <small style="display:block;font-weight:500;opacity:.85;font-size:11px">${verPago()?'se abonan '+cop(tarifa)+' y ':''}pasa al siguiente</small></button>
+      <small style="display:block;font-weight:500;opacity:.85;font-size:11px">se abonan ${cop(tarifa)} y pasa al siguiente</small></button>
     <!-- Salida para cuando no dieron nada: sin esto la tarjeta queda trabada y
          no se puede seguir llamando. -->
     <button class="s" style="width:100%;margin-top:7px;background:transparent;border:1px solid var(--line);
@@ -2075,7 +2075,7 @@ async function guardarPanel(id,tarifa,catalogo){
   if(cotiza){ await darBono(id,'cotizacion'); tarifa+=(+tarifas()['Cotización']||0); }
   pendientes=Math.max(0,pendientes-1);
   miPlata+=tarifa; pintarPlata(true);
-  toast((catalogo?'📄 Catálogo enviado y guardado · siguiente':'✅ Contacto guardado · siguiente')+(verPago()?' · +'+cop(tarifa):''));
+  toast((catalogo?'📄 Catálogo enviado y guardado · siguiente · +':'✅ Contacto guardado · siguiente · +')+cop(tarifa));
   cerrarPanel();
 }
 function cerrarPanel(){
