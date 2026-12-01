@@ -318,7 +318,6 @@ footer{padding:16px 15px calc(20px + env(safe-area-inset-bottom));text-align:cen
   <div style="font-size:11.5px;color:var(--dim);margin:-4px 0 8px">Toca el celular y queda copiado · el mensaje de cada tarjeta también se copia con un toque.</div>
   <div id="inBody"></div>
 </div>
-<style>body.sinpago #tarifas{display:none!important}</style>
 <div class="tarifas" id="tarifas" style="display:none"><h4>Lo que paga esta base</h4><div id="tarBody"></div></div>
 <footer id="ft" style="display:none">CallProspector · Negocios Cuánticos · Bogotá</footer>
 
@@ -330,7 +329,7 @@ footer{padding:16px 15px calc(20px + env(safe-area-inset-bottom));text-align:cen
    que la app se vigila sola: cada 5 minutos se pide a si misma sin cache y
    compara. Si cambio, avisa — no recarga sola, porque recargar en mitad de una
    llamada le borraria el panel del interesado a quien esta escribiendo. */
-const VER='20261201-panel-oculto';
+const VER='20261201-mi-acumulado';
 const SB='https://fnayedgvamxktxfvywwl.supabase.co';
 const K='sb_publishable_NVTYNkJ0V6obLwgwjXza1g_3Ihp-xMv';
 const H={apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'};
@@ -647,7 +646,7 @@ function salir(){ if(!confirm('¿Salir de tu cuenta?'))return;
 
 /* ==================== ESCOGER BASE ==================== */
 async function entrarApp(){
-  document.body.classList.toggle('sinpago', !verPago());   // sin precios para las telemercaderistas
+  { const h=document.querySelector('#tarifas h4'); if(h) h.textContent = verPago() ? 'Lo que paga esta base' : 'Mi acumulado'; }   // las telemercaderistas ven su acumulado, no la tabla de pagos
   $('gate').style.display='none';
   $('bases').style.display='block';
   $('bases').innerHTML='<div class="vacio">Buscando tus bases…</div>';
@@ -989,7 +988,7 @@ async function abrirBase(b){
   $('inter').style.display = '';
   $('yo').textContent=YO.nombre;
   pintarTag();
-  pintarTarifas();
+  pintarTarifas(); cargarAcumulado();
   render();
   sincronizar(); setInterval(sincronizar,4000);
 }
@@ -1000,15 +999,22 @@ async function abrirBase(b){
    -empresa, persona, los dos celulares, casilla de enviado- porque son los
    unicos a los que hay que volver. */
 let CAT_ABIERTA='';
+let ACUM={};   // resultado -> cuántas ha marcado esta persona (acumulado de siempre)
+async function cargarAcumulado(){
+  if(!YO||!YO.id) return;
+  try{ const r=await RPC('mkr_mi_acumulado',{p_agente:YO.id}); ACUM={}; (Array.isArray(r)?r:[]).forEach(x=>{ ACUM[x.resultado]=+x.n||0; }); }catch(e){}
+  if(!verPago() && $('tarBody')) pintarTarifas();
+}
+function sumarAcumulado(res){ ACUM[res]=(ACUM[res]||0)+1; const e=$('acum_'+String(res).replace(/\s/g,'_')); if(e) e.textContent=num(ACUM[res]); }
 function pintarTarifas(){
   const t=tarifas();
   $('tarBody').innerHTML=RESULTADOS.map(k=>
     `<div class="t" style="cursor:pointer;align-items:center" onclick="verCategoria('${esc(k).replace(/'/g,'')}')">
        <span>${CAT_ABIERTA===k?'▾':'▸'} ${ICONO[k]||''} ${esc(k)}</span>
-       <b>${cop(t[k])}<span id="cnt_cat_${esc(k).replace(/\s/g,'_')}" style="color:var(--faint);font-weight:500"></span></b>
+       ${verPago() ? `<b>${cop(t[k])}<span id="cnt_cat_${esc(k).replace(/\s/g,'_')}" style="color:var(--faint);font-weight:500"></span></b>` : `<b><span id="acum_${esc(k).replace(/\s/g,'_')}">${num(ACUM[k]||0)}</span></b>`}
      </div>
      <div id="cat_${esc(k).replace(/\s/g,'_')}"></div>`).join('')
-    + (porHora() ? `<div class="t" style="border-top:1px dashed var(--line);margin-top:4px;padding-top:7px"><span>⏱️ Hora trabajada</span><b>${cop(t['Hora'])}</b></div>
+    + (!verPago() ? '' : porHora() ? `<div class="t" style="border-top:1px dashed var(--line);margin-top:4px;padding-top:7px"><span>⏱️ Hora trabajada</span><b>${cop(t['Hora'])}</b></div>
        <div class="t"><span>📄 Pidió cotización</span><b>+${cop(t['Cotización'])}</b></div>
        <div class="t"><span>💰 Venta pagada</span><b>+${cop(t['Venta'])}</b></div>
        <div style="font-size:11px;color:var(--faint);margin-top:4px">La hora se cuenta sola con tus llamadas: si pasan más de 5 min entre una y otra (15 después de un interesado) ese rato no cuenta, y se pide un ritmo de 25 llamadas por hora.</div>`
@@ -1984,7 +1990,7 @@ async function marcar(resultado){
   /* Interesado: la tarjeta QUEDA trabada. La unica salida es el panel de abajo
      —Enviar info, Pendiente o Catalogo enviado—, que es el que pasa al siguiente. */
   if(esInteresado){ abrirPanel(fila,l,tarifa); return; }
-  miPlata+=tarifa; misLlamadas++; pintarPlata(true);
+  miPlata+=tarifa; misLlamadas++; pintarPlata(true); sumarAcumulado(resultado);
   if(resultado==='Cambio de base') toast('🏢 Guardado para cambio de base · no paga');
   sacarActual(); render(); window.scrollTo(0,0);
 }
