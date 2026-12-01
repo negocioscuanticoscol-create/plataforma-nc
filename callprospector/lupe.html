@@ -318,6 +318,7 @@ footer{padding:16px 15px calc(20px + env(safe-area-inset-bottom));text-align:cen
   <div style="font-size:11.5px;color:var(--dim);margin:-4px 0 8px">Toca el celular y queda copiado · el mensaje de cada tarjeta también se copia con un toque.</div>
   <div id="inBody"></div>
 </div>
+<style>body.sinpago #tarifas{display:none!important}</style>
 <div class="tarifas" id="tarifas" style="display:none"><h4>Lo que paga esta base</h4><div id="tarBody"></div></div>
 <footer id="ft" style="display:none">CallProspector · Negocios Cuánticos · Bogotá</footer>
 
@@ -329,7 +330,7 @@ footer{padding:16px 15px calc(20px + env(safe-area-inset-bottom));text-align:cen
    que la app se vigila sola: cada 5 minutos se pide a si misma sin cache y
    compara. Si cambio, avisa — no recarga sola, porque recargar en mitad de una
    llamada le borraria el panel del interesado a quien esta escribiendo. */
-const VER='20261201-sole-mensaje';
+const VER='20261201-pantalla-limpia';
 const SB='https://fnayedgvamxktxfvywwl.supabase.co';
 const K='sb_publishable_NVTYNkJ0V6obLwgwjXza1g_3Ihp-xMv';
 const H={apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'};
@@ -466,6 +467,9 @@ function porHora(b){ b=b||BASE; return !!(b && b.pago==='hora'); }
    Ya no hay pago por hora ni bono de venta: la base pasa todas las bases a pago='llamada' sola, a la medianoche.
    La cotización deja de depender de "por hora": la tienen todas las bases menos las de Smart. Ver _PLAYBOOK/mkr_pago_nuevo_20261112.sql. */
 function conCotiz(b){ b=b||BASE; return !!(b && !['smart','sole'].includes(b.cliente||'')); }   // Smart y Solé no cotizan: solo Interesado (1-dic-2026, José)
+/* LO QUE PAGA (1-dic-2026, José): la pantalla de las telemercaderistas va limpia, sin precios en los botones ni el panel «Lo que paga esta base».
+   Solo el supervisor (nivel asesor, Gloria) lo ve. */
+function verPago(){ return !!(YO && YO.nivel==='asesor'); }
 let BONOS={};   // llamada_id -> {cotizacion:true, venta:true}
 async function cargarBonos(filas){
   const ids=(filas||[]).filter(x=>x.base_id && conCotiz(TODAS_BASES[String(x.base_id)])).map(x=>x.id);
@@ -643,6 +647,7 @@ function salir(){ if(!confirm('¿Salir de tu cuenta?'))return;
 
 /* ==================== ESCOGER BASE ==================== */
 async function entrarApp(){
+  document.body.classList.toggle('sinpago', !verPago());   // sin precios para las telemercaderistas
   $('gate').style.display='none';
   $('bases').style.display='block';
   $('bases').innerHTML='<div class="vacio">Buscando tus bases…</div>';
@@ -1161,7 +1166,7 @@ function render(){
   const t=tarifas();
   const btn=(k,full)=>{
     const una=BOTONERA.some(f=>f.length===1&&f[0]===k);
-    const pie = k==='Cambio de base' ? 'no paga' : cop(t[k]);
+    const pie = !verPago() ? '' : (k==='Cambio de base' ? 'no paga' : cop(t[k]));
     return `<button class="b-${k.replace(/\s/g,'')}${una?' full':''}" title="${esc((CUANDO[k]||[''])[0])}" onclick="marcar('${esc(k).replace(/'/g,'')}')">
       ${ICONO[k]||''} ${esc(k)}<small>${pie}</small></button>`;
   };
@@ -1247,6 +1252,7 @@ async function cargarCotizados(){
       +'whatsapp2,correo,creado_en,validado,trabajado,estado_venta,pares_cotizacion,agente,agente_id,base_id&id=in.('+ids.slice(i,i+60).join(',')+')&order=creado_en.desc');
     out=out.concat(Array.isArray(d)?d:[]);
   }
+  out=out.filter(x=>conCotiz(TODAS_BASES[String(x.base_id)]));      // Smart y Solé no cotizan: sus viejos bonos no salen como cotizados
   out.forEach(x=>{ (BONOS[x.id]=BONOS[x.id]||{}).cotizacion=true; });
   COTIZ=(esAdmin()?out:out.filter(x=>String(x.agente_id)===String(YO.id))).sort((a,c)=>String(c.creado_en).localeCompare(String(a.creado_en)));
   /* La cotización que CED ya hizo para ese celular, lista para pegar en WhatsApp: el mismo texto del
@@ -1344,6 +1350,8 @@ function pintarInteresados(){
 function _pintarInteresadosBase(){
   const b=$('inBody'), i=$('inInfo'); if(!b) return;
   /* Aparte: los que solo mostraron interés, y los que ya pidieron cotización. */
+  const hayCot=esAdmin() || misBases.some(b=>conCotiz(b)) || (typeof TRABAJOS!=='undefined' && (TRABAJOS||[]).some(t=>conCotiz(TODAS_BASES[String(t.base_id)])));      // sin ninguna base que cotice no hay pestaña de cotizados
+  if(!hayCot && INTER_TAB==='cot') INTER_TAB='int';
   const sinCot=INTER.filter(x=>!(BONOS[x.id]||{}).cotizacion);
   const cot=(INTER_TAB==='cot');
   const COTPEND=COTIZ.filter(x=>!x.trabajado);   // en cuanto se marca enviado, el cotizado sale de la lista como cualquier interesado
@@ -1352,7 +1360,7 @@ function _pintarInteresadosBase(){
   if(tb){
     const bt=(t,txt,n)=>`<button onclick="setInterTab('${t}')" style="flex:1;padding:9px 6px;border-radius:10px;cursor:pointer;font-family:inherit;font-size:13px;font-weight:700;
       border:2px solid ${INTER_TAB===t?'#22c55e':'var(--line)'};background:${INTER_TAB===t?'rgba(34,197,94,.12)':'transparent'};color:inherit">${txt} <span style="opacity:.8">${n}</span></button>`;
-    tb.innerHTML=bt('int','🔥 Interesados',sinCot.length)+bt('cot','📄 Cotizados',COTPEND.length);
+    tb.innerHTML=bt('int','🔥 Interesados',sinCot.length)+(hayCot?bt('cot','📄 Cotizados',COTPEND.length):'');
   }
   i.textContent = LISTA.length ? LISTA.length+' '+(cot?'cotizados':'por trabajar') : (cot?'ninguno cotizado':'ninguno pendiente');
   if(!LISTA.length){
@@ -1988,7 +1996,7 @@ function abrirPanel(fila,l,tarifa){
   c.innerHTML=`<div class="pan">
     <h5>📋 Datos del interesado</h5>
     <div class="ps">Sin contacto no se puede vender, y por eso <b>este resultado todavía no paga</b>.
-      Guarda los datos y se te abonan ${cop(tarifa)}.</div>
+      ${verPago()?'Guarda los datos y se te abonan '+cop(tarifa)+'.':'Guarda los datos.'}</div>
     <input id="pC" placeholder="Nombre de quien contestó" value="${esc(l.contacto||'')}">
     <!-- El WhatsApp viene puesto con el numero que se acaba de marcar: es al que
          se llamo, y hacerla teclear lo que ya esta en pantalla cuesta tiempo que
@@ -2001,7 +2009,7 @@ function abrirPanel(fila,l,tarifa){
          datos ya le ponia $0 a ese bono; esto quita la casilla para que ni siquiera se pueda marcar. -->
     ${conCotiz()?`<label style="display:flex;gap:9px;align-items:center;margin:4px 0 8px;font-size:13.5px;font-weight:700;cursor:pointer">
       <input type="checkbox" id="pCot" style="width:20px;height:20px;accent-color:#22c55e" onchange="const q=$('pParesBox'); if(q){ q.style.display=this.checked?'block':'none'; if(this.checked) $('pPares').focus(); }">
-      📄 Pidió cotización${(+tarifas()['Cotización']||0)>0?` <small style="font-weight:500;opacity:.75">(+${cop(tarifas()['Cotización'])})</small>`:''}</label>
+      📄 Pidió cotización${(verPago()&&+tarifas()['Cotización']||0)>0?` <small style="font-weight:500;opacity:.75">(+${cop(tarifas()['Cotización'])})</small>`:''}</label>
     <div id="pParesBox" style="display:none;margin:0 0 8px">
       <input id="pPares" type="number" inputmode="numeric" min="1" step="1" placeholder="¿Cuántos pares quiere cotizar?">
     </div>`:''}
@@ -2011,7 +2019,7 @@ function abrirPanel(fila,l,tarifa){
          dieron; mandar la informacion es el paso siguiente y lo hace quien
          corresponda desde la lista de Interesados. -->
     <button class="cat" onclick="guardarPanel('${fila.id}',${tarifa})">💾 Guardar
-      <small style="display:block;font-weight:500;opacity:.85;font-size:11px">se abonan ${cop(tarifa)} y pasa al siguiente</small></button>
+      <small style="display:block;font-weight:500;opacity:.85;font-size:11px">${verPago()?'se abonan '+cop(tarifa)+' y ':''}pasa al siguiente</small></button>
     <!-- Salida para cuando no dieron nada: sin esto la tarjeta queda trabada y
          no se puede seguir llamando. -->
     <button class="s" style="width:100%;margin-top:7px;background:transparent;border:1px solid var(--line);
@@ -2067,7 +2075,7 @@ async function guardarPanel(id,tarifa,catalogo){
   if(cotiza){ await darBono(id,'cotizacion'); tarifa+=(+tarifas()['Cotización']||0); }
   pendientes=Math.max(0,pendientes-1);
   miPlata+=tarifa; pintarPlata(true);
-  toast((catalogo?'📄 Catálogo enviado y guardado · siguiente · +':'✅ Contacto guardado · siguiente · +')+cop(tarifa));
+  toast((catalogo?'📄 Catálogo enviado y guardado · siguiente':'✅ Contacto guardado · siguiente')+(verPago()?' · +'+cop(tarifa):''));
   cerrarPanel();
 }
 function cerrarPanel(){
