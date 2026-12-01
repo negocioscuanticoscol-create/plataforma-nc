@@ -125,6 +125,12 @@ th{background:var(--tint1);color:var(--ink);border-bottom:2px solid var(--accent
 .alanbar{background:var(--accent);border-top:0;border-bottom:0}
 .alanbar span{color:#fff;opacity:.92}
 .hs{background:#f6efe7}
+.inig{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ini{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600}
+.ini .porv{font-weight:600;color:#b45309;font-size:11px}
+.ini input{font:inherit;font-weight:400;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;min-width:0}
+a.btn{text-decoration:none;display:inline-flex;align-items:center}
+@media (max-width:640px){.inig{grid-template-columns:1fr}}
 .note{background:var(--tint2)}
 </style>
 </head>
@@ -175,6 +181,13 @@ const ESTADOS = EMBUDO.map(x=>x.estado);
 const ECOL = ["#b9bcc4","#8f9bb3","#f2b01b","#f26a1b","#2d6cdf","#1f8a4c"];
 const FRENTES = {"1":"Frente 1 · Cuero","2":"Frente 2 · Volumen","3":"Frente 3 · Líderes del departamento"};
 const CARGOS = ["Compras / Abastecimiento","Seguridad y Salud en el Trabajo","Gestión Humana / Dotación"];
+/* Contacto de arranque ya buscado (ejemplo: Leticia, 1 dic 2026). nit -> {web, tel, correo, de: de dónde salió}.
+   Es un punto de partida SIN verificar: lo que la asesora escriba encima manda y queda guardado. */
+const PRE = {
+  900339174:{web:"enam.com.co",tel:"608 592 8263",correo:"comercial@enam.com.co",dir:"Carrera 10 # 9-62, Leticia",de:"Teléfono: directorio eInforma. Correo y dirección: carta de la Superservicios de 2024 (ahí el correo sale mal escrito, toca confirmarlo). La página web se dedujo del correo."},
+  901038346:{web:"",tel:"311 531 6566",correo:"",dir:"Calle 8 # 11-131, Leticia",de:"Teléfono: directorio Informa Colombia. Dirección: eInforma. No se encontró página web ni correo."},
+  900461161:{web:"",tel:"608 592 7860",correo:"",dir:"",de:"Teléfono: directorio Informa Colombia. No se encontró página web, correo ni dirección."}
+};
 const KEY = "alan-grupo-perez-v1";
 let store = {};
 try { store = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch(e) { store = {}; }
@@ -214,16 +227,27 @@ function detail(r){
   const fact=(k,val)=>$("div",{},$("span",{text:k}),val);
   const p=$("div",{class:"panel"}, $("div",{class:"facts"}, fact("NIT",String(r.nit)), fact("Municipio",r.m), fact("CIIU",r.ciiu), fact("Ingresos 2025","$"+fmt(r.ing)+" mil millones"), fact("Calzado sugerido", r.f==="1"?"Bota de cuero":r.f==="2"?"Dotación por volumen":"Según el cargo")));
   if(r.nota) p.append($("div",{class:"note",text:r.nota}));
+  /* Por dónde empezar (José, 1 dic 2026): antes de buscar personas, el contacto general de la empresa
+     —teléfono y correo que publica en su página web— para abrir camino. Los decisores salen después, de LinkedIn. */
+  const pre=PRE[r.nit]||null, ini=s.ini||(s.ini={}), q=encodeURIComponent(r.e), qc=encodeURIComponent(r.e+" "+r.m);
+  const inp=(k,l,ph,tipo)=>$("label",{class:"ini"},$("span",{text:l}),$("input",{id:"ini"+r.nit+k,type:tipo||"text",placeholder:ph,value:(k in ini)?ini[k]:((pre&&pre[k])||""),oninput:e=>{ini[k]=e.target.value.trim();save();}}), (pre&&pre[k]&&!(k in ini))?$("small",{class:"porv",text:"encontrado · por verificar"}):null);
+  const lk=(t,h)=>$("a",{class:"btn",href:h,target:"_blank",rel:"noopener",text:t});
+  const abrir=()=>{const w=((("web" in ini)?ini.web:(pre&&pre.web))||"").trim();if(!w){alert("Primero escribe la página web.");return;}window.open(/^https?:/i.test(w)?w:"https://"+w,"_blank","noopener");};
+  p.append($("h4",{text:"1. Por dónde empezar · contacto de la empresa"}),
+    $("p",{class:"sub",text:"Lo primero es lo que la empresa publica: su página web, el teléfono que aparece ahí y el correo de información. Con eso se abre el camino. Las personas que deciden se buscan después, casi siempre en LinkedIn."}),
+    $("div",{class:"inig"}, inp("web","Página web","www.empresa.com","url"), inp("tel","Teléfono de la página web","601 000 0000","tel"), inp("correo","Correo de información","info@empresa.com","email")),
+    pre?$("div",{class:"note"}, $("b",{text:"Lo que ya se encontró. "}), (pre.dir?"Dirección: "+pre.dir+". ":"")+pre.de+" Falta que una persona llame y lo confirme."):$("p",{class:"sub",text:"Todavía no se ha buscado el contacto de esta empresa."}),
+    $("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px"}, lk("Buscar la página web","https://www.google.com/search?q="+qc), lk("Buscar teléfono y correo","https://www.google.com/search?q="+qc+"+tel%C3%A9fono+correo+contacto"), $("button",{type:"button",class:"btn",text:"Abrir su página",onclick:abrir}), lk("Empresa en LinkedIn","https://www.linkedin.com/search/results/companies/?keywords="+q)));
   const idx=ESTADOS.indexOf(s.estado);
   const fu=$("div",{class:"hfun",role:"group","aria-label":"Embudo de la empresa"}, ESTADOS.map((e,i)=>{ const b=$("button",{type:"button",class:"hs"+(s.desc?"":(i<idx?" done":i===idx?" now":"")),onclick:()=>{s.estado=e;s.desc=false;save();render();}}, $("b",{text:(i+1)+". "+e}), $("small",{text:EMBUDO[i].mueve==="sistema"?"solo":"asesora"})); b.title=EMBUDO[i].disparador; if(!s.desc&&i===idx)b.setAttribute("aria-current","step"); return b; }));
   const motivo=$("input",{id:"motivo"+r.nit,class:"motivo",type:"text",placeholder:"Motivo del descarte",value:s.motivo||"","aria-label":"Motivo del descarte",oninput:e=>{s.motivo=e.target.value;save();}});
-  p.append($("h4",{text:"Embudo de la empresa"}), fu, $("p",{class:"sub",text:"Va en "+(s.desc?"Descartado":s.estado+": "+EMBUDO[idx].disparador.toLowerCase())+". Debajo de cada etapa dice si se mueve sola o la mueve la asesora."}),
+  p.append($("h4",{text:"2. Embudo de la empresa"}), fu, $("p",{class:"sub",text:"Va en "+(s.desc?"Descartado":s.estado+": "+EMBUDO[idx].disparador.toLowerCase())+". Debajo de cada etapa dice si se mueve sola o la mueve la asesora."}),
     $("div",{style:"display:flex;gap:8px;flex-wrap:wrap;align-items:center"}, $("button",{type:"button",class:"btn bad"+(s.desc?" on":""),text:s.desc?"Descartado · quitar":"Marcar como descartado",onclick:()=>{s.desc=!s.desc;save();render();}}), s.desc?motivo:null));
   const campos=[["nombre","Nombre"],["perfil","Link de LinkedIn"],["tel","Teléfono"]];
   const tb=$("tbody",{}, CARGOS.map((c,i)=>{ const d=s.dec[i]||(s.dec[i]={}); return $("tr",{}, $("td",{},$("b",{text:(i+1)+". "+c})),
     campos.map(([k,l])=>$("td",{},$("input",{id:"d"+r.nit+i+k,type:"text",value:d[k]||"","aria-label":l+" de "+c,oninput:e=>{d[k]=e.target.value;save();}}))),
     $("td",{},$("select",{id:"d"+r.nit+i+"est","aria-label":"Estado de "+c,onchange:e=>{d.est=e.target.value;save();}}, ["Por buscar","Encontrado","Contactado","Interesado","No responde"].map(o=>{const op=$("option",{text:o});if((d.est||"Por buscar")===o)op.selected=true;return op;})))); }));
-  p.append($("h4",{text:"Decisores"}), $("div",{class:"tw"}, $("table",{}, $("thead",{},$("tr",{},["Cargo","Nombre","Link de LinkedIn","Teléfono","Estado"].map(x=>$("th",{text:x})))), tb)));
+  p.append($("h4",{text:"3. Decisores · salen de LinkedIn"}), $("p",{class:"sub",text:"Con el contacto de la empresa ya abierto, aquí se anotan las personas que deciden, una por cargo."}), $("div",{style:"margin:0 0 8px"}, lk("Buscar personas en LinkedIn","https://www.linkedin.com/search/results/people/?keywords="+encodeURIComponent(r.e+" compras OR SST OR \"gestión humana\""))), $("div",{class:"tw"}, $("table",{}, $("thead",{},$("tr",{},["Cargo","Nombre","Link de LinkedIn","Teléfono","Estado"].map(x=>$("th",{text:x})))), tb)));
   return p;
 }
 function allKeys(){ const k=[]; for(const d in DATA){ k.push("d|"+d); DATA[d].forEach(r=>{k.push("m|"+d+"|"+r.m); k.push("s|"+d+"|"+r.m+"|"+secKey(r));}); } return k; }
