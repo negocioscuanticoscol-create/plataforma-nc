@@ -329,7 +329,7 @@ footer{padding:16px 15px calc(20px + env(safe-area-inset-bottom));text-align:cen
    que la app se vigila sola: cada 5 minutos se pide a si misma sin cache y
    compara. Si cambio, avisa — no recarga sola, porque recargar en mitad de una
    llamada le borraria el panel del interesado a quien esta escribiendo. */
-const VER='20261201-tablero-personal';
+const VER='20261201-sole-sin-cotizacion';
 const SB='https://fnayedgvamxktxfvywwl.supabase.co';
 const K='sb_publishable_NVTYNkJ0V6obLwgwjXza1g_3Ihp-xMv';
 const H={apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'};
@@ -465,7 +465,7 @@ function porHora(b){ b=b||BASE; return !!(b && b.pago==='hora'); }
 /* PAGO NUEVO (José, 11-nov-2026; rige desde el 12-nov): interesado $1.000, cotización $1.500 (una o la otra) y $50 el resto.
    Ya no hay pago por hora ni bono de venta: la base pasa todas las bases a pago='llamada' sola, a la medianoche.
    La cotización deja de depender de "por hora": la tienen todas las bases menos las de Smart. Ver _PLAYBOOK/mkr_pago_nuevo_20261112.sql. */
-function conCotiz(b){ b=b||BASE; return !!(b && (b.cliente||'')!=='smart'); }
+function conCotiz(b){ b=b||BASE; return !!(b && !['smart','sole'].includes(b.cliente||'')); }   // Smart y Solé no cotizan: solo Interesado (1-dic-2026, José)
 let BONOS={};   // llamada_id -> {cotizacion:true, venta:true}
 async function cargarBonos(filas){
   const ids=(filas||[]).filter(x=>x.base_id && conCotiz(TODAS_BASES[String(x.base_id)])).map(x=>x.id);
