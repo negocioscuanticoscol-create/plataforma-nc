@@ -182,7 +182,9 @@ const EMBUDO = [
 const ESTADOS = EMBUDO.map(x=>x.estado);
 const ECOL = ["#b9bcc4","#8f9bb3","#f2b01b","#f26a1b","#2d6cdf","#1f8a4c"];
 const FRENTES = {"1":"Frente 1 · Cuero","2":"Frente 2 · Volumen","3":"Frente 3 · Líderes del departamento"};
-const CARGOS = ["Compras / Abastecimiento","Seguridad y Salud en el Trabajo","Gestión Humana / Dotación"];
+/* Recepción se guarda en la posición 3 para no correr lo ya guardado, pero se muestra de primera: es a quien se llama primero. */
+const CARGOS = ["Compras / Abastecimiento","Seguridad y Salud en el Trabajo","Gestión Humana / Dotación","Recepción / Conmutador"];
+const CARGOS_ORDEN = [3,0,1,2];
 /* Contacto de arranque ya buscado (ejemplo: Leticia, 1 dic 2026). nit -> {web, tel, correo, de: de dónde salió}.
    Es un punto de partida SIN verificar: lo que la asesora escriba encima manda y queda guardado. */
 const PRE = {
@@ -253,10 +255,10 @@ function detail(r){
     s.lic?$("div",{class:"viab"}, $("b",{text:"Compra por licitación"}), $("div",{class:"inig"}, via("lic_donde","Dónde publica","SECOP II, su página, invitación privada…"), via("lic_fecha","Próxima fecha o cierre","día / mes / año"), via("lic_link","Enlace o número del proceso","https://…")), via("lic_nota","Qué piden para participar","requisitos, pólizas, documentos…")):null,
     s.portal?$("div",{class:"viab"}, $("b",{text:"Compra por portal especial de proveedores"}), $("div",{class:"inig"}, via("por_nombre","Nombre del portal","Ariba, Coupa, Par Servicios, portal propio…"), via("por_link","Enlace del portal","https://…"), via("por_estado","Cómo vamos","sin registrar / en trámite / registrados")), via("por_nota","Qué piden para registrarse","documentos, certificaciones, contacto…")):null].filter(Boolean));
   const campos=[["nombre","Nombre"],["perfil","Link de LinkedIn"],["tel","Teléfono"]];
-  const tb=$("tbody",{}, CARGOS.map((c,i)=>{ const d=s.dec[i]||(s.dec[i]={}); return $("tr",{}, $("td",{},$("b",{text:(i+1)+". "+c})),
+  const tb=$("tbody",{}, CARGOS_ORDEN.map((i,n)=>{ const c=CARGOS[i], d=s.dec[i]||(s.dec[i]={}); return $("tr",{}, $("td",{},$("b",{text:(n+1)+". "+c})),
     campos.map(([k,l])=>$("td",{},$("input",{id:"d"+r.nit+i+k,type:"text",value:d[k]||"","aria-label":l+" de "+c,oninput:e=>{d[k]=e.target.value;save();}}))),
     $("td",{},$("select",{id:"d"+r.nit+i+"est","aria-label":"Estado de "+c,onchange:e=>{d.est=e.target.value;save();}}, ["Por buscar","Encontrado","Contactado","Interesado","No responde"].map(o=>{const op=$("option",{text:o});if((d.est||"Por buscar")===o)op.selected=true;return op;})))); }));
-  p.append($("h4",{text:"3. Decisores · salen de LinkedIn"}), $("p",{class:"sub",text:"Con el contacto de la empresa ya abierto, aquí se anotan las personas que deciden, una por cargo."}), $("div",{style:"margin:0 0 8px"}, lk("Buscar personas en LinkedIn","https://www.linkedin.com/search/results/people/?keywords="+encodeURIComponent(r.e+" compras OR SST OR \"gestión humana\""))), $("div",{class:"tw"}, $("table",{}, $("thead",{},$("tr",{},["Cargo","Nombre","Link de LinkedIn","Teléfono","Estado"].map(x=>$("th",{text:x})))), tb)));
+  p.append($("h4",{text:"3. Personas · recepción y decisores"}), $("p",{class:"sub",text:"Se empieza por recepción: al llamar al teléfono fijo, quien contesta es quien da los nombres y los datos de los demás. Después se anotan las personas que deciden, una por cargo."}), $("div",{style:"margin:0 0 8px"}, lk("Buscar personas en LinkedIn","https://www.linkedin.com/search/results/people/?keywords="+encodeURIComponent(r.e+" compras OR SST OR \"gestión humana\""))), $("div",{class:"tw"}, $("table",{}, $("thead",{},$("tr",{},["Cargo","Nombre","Link de LinkedIn","Teléfono","Estado"].map(x=>$("th",{text:x})))), tb)));
   return p;
 }
 function allKeys(){ const k=[]; for(const d in DATA){ k.push("d|"+d); DATA[d].forEach(r=>{k.push("m|"+d+"|"+r.m); k.push("s|"+d+"|"+r.m+"|"+secKey(r));}); } return k; }
