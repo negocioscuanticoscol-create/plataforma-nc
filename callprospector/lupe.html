@@ -329,7 +329,7 @@ footer{padding:16px 15px calc(20px + env(safe-area-inset-bottom));text-align:cen
    que la app se vigila sola: cada 5 minutos se pide a si misma sin cache y
    compara. Si cambio, avisa — no recarga sola, porque recargar en mitad de una
    llamada le borraria el panel del interesado a quien esta escribiendo. */
-const VER='20261124-rendimiento-hora';
+const VER='20261201-filtro-nicho';
 const SB='https://fnayedgvamxktxfvywwl.supabase.co';
 const K='sb_publishable_NVTYNkJ0V6obLwgwjXza1g_3Ihp-xMv';
 const H={apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'};
@@ -972,7 +972,7 @@ async function abrirBase(b){
   await latir();
   REPARTO=await calcularReparto();
   aplicarReparto();
-  CIUDAD=''; idx=0;
+  CIUDAD=''; NICHO=''; idx=0;
 
   $('bases').style.display='none';
   ['hd','main','rank','tarifas','ft'].forEach(id=>$(id).style.display='');
@@ -1171,7 +1171,7 @@ function render(){
     + `</details>`;
 
   $('main').innerHTML=`<div class="card">
-    ${selectorCiudad()}
+    ${selectorCiudad()}${selectorNicho()}
     <div class="tags">
       ${l.ciudad&&l.ciudad!=='todos'?`<span class="tg ciu">${esc(l.ciudad)}</span>`:''}
       ${l.sector&&l.sector!=='todos'?`<span class="tg">${esc(l.sector)}</span>`:''}
@@ -1209,10 +1209,29 @@ function sacarActual(){
 const cSin='(sin ciudad)';
 function filtrarCiudad(v){
   CIUDAD=v||'';
-  leads = !CIUDAD ? TODOS.slice()
-        : CIUDAD===cSin ? TODOS.filter(l=>!String(l.ciudad||'').trim())
-        : TODOS.filter(l=>String(l.ciudad||'')===CIUDAD);
+  aplicarFiltros();
+}
+/* NICHO (1-dic-2026): dentro de una base se puede escoger un solo nicho (el sector
+   con que se buscó la empresa). Se combina con la ciudad. */
+let NICHO='';
+const nSin='(sin nicho)';
+const kNicho=l=>String(l.sector||'').trim()||nSin;
+function filtrarNicho(v){ NICHO=v||''; aplicarFiltros(); }
+function aplicarFiltros(){
+  leads=TODOS.filter(l=>(!CIUDAD || (CIUDAD===cSin ? !String(l.ciudad||'').trim() : String(l.ciudad||'')===CIUDAD))
+                     && (!NICHO || kNicho(l)===NICHO));
   idx=0; pintarTag(); render(); window.scrollTo(0,0);
+}
+function selectorNicho(){
+  if(MODO_ENTREGA) return '';
+  const base=TODOS.filter(l=>!CIUDAD || (CIUDAD===cSin ? !String(l.ciudad||'').trim() : String(l.ciudad||'')===CIUDAD));
+  const c={}; base.forEach(l=>{ const k=kNicho(l); c[k]=(c[k]||0)+1; });
+  const orden=Object.keys(c).sort((a,b)=>c[b]-c[a]||a.localeCompare(b,'es'));
+  if(orden.length<2) return '';
+  return `<div class="nav"><select id="selNicho" onchange="filtrarNicho(this.value)">
+    <option value="">🏷️ Todos los nichos (${num(base.length)})</option>
+    ${orden.map(k=>`<option value="${esc(k)}"${k===NICHO?' selected':''}>${esc(k)} (${num(c[k])})</option>`).join('')}
+  </select></div>`;
 }
 /* ---------- interesados por trabajar ---------- */
 let INTER=[], COTIZ=[], INTER_TAB='int', COTTXT={};   // COTTXT: llamada_id -> {numero,total,texto} de la cotización de CED   // COTIZ: todo lo que ya tiene el bono de cotización, se haya mandado la info o no
