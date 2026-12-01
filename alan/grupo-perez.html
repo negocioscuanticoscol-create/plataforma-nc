@@ -125,6 +125,8 @@ th{background:var(--tint1);color:var(--ink);border-bottom:2px solid var(--accent
 .alanbar{background:var(--accent);border-top:0;border-bottom:0}
 .alanbar span{color:#fff;opacity:.92}
 .hs{background:#f6efe7}
+.btn.via.on{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.viab{margin-top:10px;padding:12px;border:1px solid var(--line);border-left:4px solid #1d4ed8;border-radius:10px;background:#fff;display:flex;flex-direction:column;gap:10px}
 .inig{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .ini{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600}
 .ini .porv{font-weight:600;color:#b45309;font-size:11px}
@@ -237,11 +239,19 @@ function detail(r){
     $("p",{class:"sub",text:"Los datos generales de la empresa, para arrancar por algún contacto. Las personas que deciden se buscan después, en LinkedIn."}),
     $("div",{class:"inig"}, inp("dir","Dirección","Calle 00 # 00-00, ciudad"), inp("tel","Teléfono fijo","601 000 0000","tel"), inp("wa","WhatsApp","300 000 0000","tel"),
       inp("correo","Correo de información","info@empresa.com","email"), inp("compras","Correo de compras","compras@empresa.com","email"), inp("web","Página web","www.empresa.com","url")));
+  const vd=s.via||(s.via={}), via=(k,l,ph)=>$("label",{class:"ini"},$("span",{text:l}),$("input",{id:"via"+r.nit+k,type:"text",placeholder:ph,value:vd[k]||"",oninput:e=>{vd[k]=e.target.value;save();}}));
   const idx=ESTADOS.indexOf(s.estado);
   const fu=$("div",{class:"hfun",role:"group","aria-label":"Embudo de la empresa"}, ESTADOS.map((e,i)=>{ const b=$("button",{type:"button",class:"hs"+(s.desc?"":(i<idx?" done":i===idx?" now":"")),onclick:()=>{s.estado=e;s.desc=false;save();render();}}, $("b",{text:(i+1)+". "+e}), $("small",{text:EMBUDO[i].mueve==="sistema"?"solo":"asesora"})); b.title=EMBUDO[i].disparador; if(!s.desc&&i===idx)b.setAttribute("aria-current","step"); return b; }));
   const motivo=$("input",{id:"motivo"+r.nit,class:"motivo",type:"text",placeholder:"Motivo del descarte",value:s.motivo||"","aria-label":"Motivo del descarte",oninput:e=>{s.motivo=e.target.value;save();}});
   p.append($("h4",{text:"2. Embudo de la empresa"}), fu, $("p",{class:"sub",text:"Va en "+(s.desc?"Descartado":s.estado+": "+EMBUDO[idx].disparador.toLowerCase())+". Debajo de cada etapa dice si se mueve sola o la mueve la asesora."}),
-    $("div",{style:"display:flex;gap:8px;flex-wrap:wrap;align-items:center"}, $("button",{type:"button",class:"btn bad"+(s.desc?" on":""),text:s.desc?"Descartado · quitar":"Marcar como descartado",onclick:()=>{s.desc=!s.desc;save();render();}}), s.desc?motivo:null));
+    $("div",{style:"display:flex;gap:8px;flex-wrap:wrap;align-items:center"},
+      $("button",{type:"button",class:"btn bad"+(s.desc?" on":""),text:s.desc?"Descartado · quitar":"Marcar como descartado",onclick:()=>{s.desc=!s.desc;save();render();}}),
+      $("button",{type:"button",class:"btn via"+(s.lic?" on":""),text:s.lic?"Por licitación · quitar":"Por licitación",onclick:()=>{s.lic=!s.lic;save();render();}}),
+      $("button",{type:"button",class:"btn via"+(s.portal?" on":""),text:s.portal?"Por portal especial · quitar":"Por portal especial",onclick:()=>{s.portal=!s.portal;save();render();}})),
+    ...[s.desc?$("div",{style:"margin-top:8px"},motivo):null,
+    /* Cómo compra esta empresa (José, 1 dic 2026): si compra por licitación o por un portal de proveedores, se marca y se llenan los datos. */
+    s.lic?$("div",{class:"viab"}, $("b",{text:"Compra por licitación"}), $("div",{class:"inig"}, via("lic_donde","Dónde publica","SECOP II, su página, invitación privada…"), via("lic_fecha","Próxima fecha o cierre","día / mes / año"), via("lic_link","Enlace o número del proceso","https://…")), via("lic_nota","Qué piden para participar","requisitos, pólizas, documentos…")):null,
+    s.portal?$("div",{class:"viab"}, $("b",{text:"Compra por portal especial de proveedores"}), $("div",{class:"inig"}, via("por_nombre","Nombre del portal","Ariba, Coupa, Par Servicios, portal propio…"), via("por_link","Enlace del portal","https://…"), via("por_estado","Cómo vamos","sin registrar / en trámite / registrados")), via("por_nota","Qué piden para registrarse","documentos, certificaciones, contacto…")):null].filter(Boolean));
   const campos=[["nombre","Nombre"],["perfil","Link de LinkedIn"],["tel","Teléfono"]];
   const tb=$("tbody",{}, CARGOS.map((c,i)=>{ const d=s.dec[i]||(s.dec[i]={}); return $("tr",{}, $("td",{},$("b",{text:(i+1)+". "+c})),
     campos.map(([k,l])=>$("td",{},$("input",{id:"d"+r.nit+i+k,type:"text",value:d[k]||"","aria-label":l+" de "+c,oninput:e=>{d[k]=e.target.value;save();}}))),
