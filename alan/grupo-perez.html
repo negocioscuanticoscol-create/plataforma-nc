@@ -184,9 +184,9 @@ const CARGOS = ["Compras / Abastecimiento","Seguridad y Salud en el Trabajo","Ge
 /* Contacto de arranque ya buscado (ejemplo: Leticia, 1 dic 2026). nit -> {web, tel, correo, de: de dónde salió}.
    Es un punto de partida SIN verificar: lo que la asesora escriba encima manda y queda guardado. */
 const PRE = {
-  900339174:{web:"enam.com.co",tel:"608 592 8263",correo:"comercial@enam.com.co",dir:"Carrera 10 # 9-62, Leticia",de:"Teléfono: directorio eInforma. Correo y dirección: carta de la Superservicios de 2024 (ahí el correo sale mal escrito, toca confirmarlo). La página web se dedujo del correo."},
-  901038346:{web:"",tel:"311 531 6566",correo:"",dir:"Calle 8 # 11-131, Leticia",de:"Teléfono: directorio Informa Colombia. Dirección: eInforma. No se encontró página web ni correo."},
-  900461161:{web:"",tel:"608 592 7860",correo:"",dir:"",de:"Teléfono: directorio Informa Colombia. No se encontró página web, correo ni dirección."}
+  900339174:{dir:"Carrera 10 # 9-62, Leticia",tel:"608 592 8263",wa:"",correo:"comercial@enam.com.co",compras:"",web:"enam.com.co"},
+  901038346:{dir:"Calle 8 # 11-131, Leticia",tel:"",wa:"311 531 6566",correo:"",compras:"",web:""},
+  900461161:{dir:"",tel:"608 592 7860",wa:"",correo:"",compras:"",web:""}
 };
 const KEY = "alan-grupo-perez-v1";
 let store = {};
@@ -230,14 +230,14 @@ function detail(r){
   /* Por dónde empezar (José, 1 dic 2026): antes de buscar personas, el contacto general de la empresa
      —teléfono y correo que publica en su página web— para abrir camino. Los decisores salen después, de LinkedIn. */
   const pre=PRE[r.nit]||null, ini=s.ini||(s.ini={}), q=encodeURIComponent(r.e), qc=encodeURIComponent(r.e+" "+r.m);
-  const inp=(k,l,ph,tipo)=>$("label",{class:"ini"},$("span",{text:l}),$("input",{id:"ini"+r.nit+k,type:tipo||"text",placeholder:ph,value:(k in ini)?ini[k]:((pre&&pre[k])||""),oninput:e=>{ini[k]=e.target.value.trim();save();}}), (pre&&pre[k]&&!(k in ini))?$("small",{class:"porv",text:"encontrado · por verificar"}):null);
+  const inp=(k,l,ph,tipo)=>$("label",{class:"ini"},$("span",{text:l}),$("input",{id:"ini"+r.nit+k,type:tipo||"text",placeholder:ph,value:(k in ini)?ini[k]:((pre&&pre[k])||""),oninput:e=>{ini[k]=e.target.value.trim();save();}}));
   const lk=(t,h)=>$("a",{class:"btn",href:h,target:"_blank",rel:"noopener",text:t});
   const abrir=()=>{const w=((("web" in ini)?ini.web:(pre&&pre.web))||"").trim();if(!w){alert("Primero escribe la página web.");return;}window.open(/^https?:/i.test(w)?w:"https://"+w,"_blank","noopener");};
-  p.append($("h4",{text:"1. Por dónde empezar · contacto de la empresa"}),
-    $("p",{class:"sub",text:"Lo primero es lo que la empresa publica: su página web, el teléfono que aparece ahí y el correo de información. Con eso se abre el camino. Las personas que deciden se buscan después, casi siempre en LinkedIn."}),
-    $("div",{class:"inig"}, inp("web","Página web","www.empresa.com","url"), inp("tel","Teléfono de la página web","601 000 0000","tel"), inp("correo","Correo de información","info@empresa.com","email")),
-    pre?$("div",{class:"note"}, $("b",{text:"Lo que ya se encontró. "}), (pre.dir?"Dirección: "+pre.dir+". ":"")+pre.de+" Falta que una persona llame y lo confirme."):$("p",{class:"sub",text:"Todavía no se ha buscado el contacto de esta empresa."}),
-    $("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px"}, lk("Buscar la página web","https://www.google.com/search?q="+qc), lk("Buscar teléfono y correo","https://www.google.com/search?q="+qc+"+tel%C3%A9fono+correo+contacto"), $("button",{type:"button",class:"btn",text:"Abrir su página",onclick:abrir}), lk("Empresa en LinkedIn","https://www.linkedin.com/search/results/companies/?keywords="+q)));
+  p.append($("h4",{text:"1. Datos de la empresa · por dónde empezar"}),
+    $("p",{class:"sub",text:"Los datos generales de la empresa, para arrancar por algún contacto. Las personas que deciden se buscan después, en LinkedIn."}),
+    $("div",{class:"inig"}, inp("dir","Dirección","Calle 00 # 00-00, ciudad"), inp("tel","Teléfono fijo","601 000 0000","tel"), inp("wa","WhatsApp","300 000 0000","tel"),
+      inp("correo","Correo de información","info@empresa.com","email"), inp("compras","Correo de compras","compras@empresa.com","email"), inp("web","Página web","www.empresa.com","url")),
+    $("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px"}, lk("Buscar la página web","https://www.google.com/search?q="+qc), lk("Buscar teléfono y correo","https://www.google.com/search?q="+qc+"+tel%C3%A9fono+correo+contacto"), $("button",{type:"button",class:"btn",text:"Abrir su página",onclick:abrir}), $("button",{type:"button",class:"btn",text:"Escribir al WhatsApp",onclick:()=>{const n=((("wa" in ini)?ini.wa:(pre&&pre.wa))||"").replace(/\D/g,"");if(n.length<10){alert("Primero escribe el WhatsApp.");return;}window.open("https://wa.me/57"+n.slice(-10),"_blank","noopener");}}), lk("Empresa en LinkedIn","https://www.linkedin.com/search/results/companies/?keywords="+q)));
   const idx=ESTADOS.indexOf(s.estado);
   const fu=$("div",{class:"hfun",role:"group","aria-label":"Embudo de la empresa"}, ESTADOS.map((e,i)=>{ const b=$("button",{type:"button",class:"hs"+(s.desc?"":(i<idx?" done":i===idx?" now":"")),onclick:()=>{s.estado=e;s.desc=false;save();render();}}, $("b",{text:(i+1)+". "+e}), $("small",{text:EMBUDO[i].mueve==="sistema"?"solo":"asesora"})); b.title=EMBUDO[i].disparador; if(!s.desc&&i===idx)b.setAttribute("aria-current","step"); return b; }));
   const motivo=$("input",{id:"motivo"+r.nit,class:"motivo",type:"text",placeholder:"Motivo del descarte",value:s.motivo||"","aria-label":"Motivo del descarte",oninput:e=>{s.motivo=e.target.value;save();}});
