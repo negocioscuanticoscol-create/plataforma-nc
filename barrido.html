@@ -1,201 +1,344 @@
 <!doctype html><html lang="es"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Sabueso</title>
+<title>Sabueso · Negocios Cuánticos</title><link rel="icon" href="assets/medallon-sabueso.jpg">
+<!--
+  SABUESO (Boris) · visitas en frío, puerta a puerta.
+  4 dic 2026: se rehízo con la misma entrada de Creador v2 (pantalla partida,
+  medallón, Empresa/Usuario/Cédula/Clave). Sirve de dos formas:
+    1. Suelta: se abre barrido.html y se entra con la empresa.
+    2. Dentro de Creador: barrido.html?empresa=<clave>&usuario=<nombre> entra
+       directo, sin pasar por la pantalla de ingreso.
+  Flujo: Ingresar -> Principio (foto de la cuadra donde arranca) -> App.
+  Cada cliente tiene SU formulario (CLIENTES, abajo). Las fotos son las mismas
+  para todos: fachada, 2 de producto y tarjeta.
+  Respaldo de la versión anterior: _PLAYBOOK/barrido.respaldo_20261204.html
+-->
 <style>
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif}
-body{background:#0f1620;color:#eaf1f8;max-width:480px;margin:0 auto;padding:0 0 90px}
-header{background:#0b1220;border-bottom:3px solid #E8620C;padding:12px 16px;position:sticky;top:0;z-index:5}
-header b{font-size:17px}header b span{color:#E8620C}
-#gps{font-size:12px;margin-top:4px;color:#7fd0a3}#gps.bad{color:#ff8a8a}
-main{padding:14px}
-label{display:block;font-size:13px;font-weight:600;margin:13px 0 5px;color:#b9c4d0}
-label .op{color:#5f6f7d;font-weight:400}
-input[type=text],input[type=tel],textarea{width:100%;padding:12px;border:1px solid #2b3a4a;border-radius:10px;background:#18222e;color:#eaf1f8;font-size:15px}
-textarea{min-height:58px;resize:vertical}
-.fotos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
-.foto{position:relative;background:#18222e;border:1.5px dashed #33475b;border-radius:12px;height:100px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;overflow:hidden}
-.foto.big{grid-column:1/-1;height:130px}
-.foto.ok{border:2px solid #22c55e;border-style:solid}
+:root{--bg:#f3f4f6;--line:#e5e7eb;--ink:#111827;--muted:#6b7280;--nc:#1b2440;--gold:#c9a45a;--side:#141c33;--ok:#15803d;--bad:#b91c1c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:'Segoe UI',system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+.pant{display:none}.pant.on{display:block}
+
+/* ---- entrada (igual a Creador v2) ---- */
+#login.on{display:grid;grid-template-columns:1.1fr 1fr;min-height:100vh}
+#login .lado{background:radial-gradient(1200px 700px at 30% 20%,#2a3660 0%,#141c33 55%,#0b1020 100%);color:#fff;display:flex;flex-direction:column;justify-content:space-between;gap:26px;padding:34px 44px;position:relative;overflow:hidden}
+#login .lado::before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:40px 40px}
+#login .marca{display:flex;gap:18px;align-items:center;position:relative}#login .marca img{width:92px;height:92px;border-radius:50%;border:3px solid var(--gold);box-shadow:0 6px 18px rgba(0,0,0,.35);object-fit:cover}
+#login .marca b{display:block;font-size:24px;letter-spacing:.06em}#login .marca small{display:block;font-size:12px;letter-spacing:.2em;color:var(--gold)}
+#login .hero{position:relative;display:flex;align-items:center;gap:30px}#login .hero img{width:300px;height:300px;border-radius:50%;border:3px solid var(--gold);box-shadow:0 20px 60px rgba(0,0,0,.5);object-fit:cover;flex:none}
+#login h1{font-size:40px;line-height:1.05;margin:0 0 14px;font-weight:800;letter-spacing:-.01em}#login h1 em{color:var(--gold);font-style:normal}
+#login .hero p{color:#cbd5e1;font-size:15px;max-width:380px;margin:0;line-height:1.5}
+#login .kpis{display:flex;gap:34px;position:relative;flex-wrap:wrap}#login .kpis b{display:block;font-size:28px;font-family:ui-monospace,Consolas,monospace}#login .kpis span{font-size:12px;color:#cbd5e1}
+#login .cita{position:relative;border-left:3px solid var(--gold);padding-left:12px;color:#cbd5e1;font-size:13px}
+#login .form{display:flex;align-items:center;justify-content:center;padding:40px}
+#login .card2{width:380px;max-width:100%;background:#fff;border:1px solid var(--line);border-radius:16px;padding:26px 28px;box-shadow:0 10px 40px rgba(0,0,0,.06)}
+#login .card2 h2{margin:0 0 4px;font-size:22px}#login .card2 .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+#login label{display:block;font-size:12px;font-weight:700;color:#374151;margin:10px 0 4px}
+#login input,#login select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:15px;background:#fff}
+.entrar{width:100%;margin-top:16px;padding:13px;border:0;border-radius:10px;background:var(--side);color:#fff;font-weight:800;font-size:15px;cursor:pointer}.entrar:hover{background:#1f2a4a}
+#login .err{color:var(--bad);font-size:12.5px;margin-top:10px;min-height:16px}
+#login .pie{margin-top:12px;text-align:center;font-size:11px;color:var(--muted)}
+@media (max-width:820px){
+  #login.on{grid-template-columns:minmax(0,1fr)}#login .card2{width:100%}#login .hero p{max-width:none}
+  #login .lado{padding:22px 20px;gap:16px}#login .marca img{width:56px;height:56px}#login .marca b{font-size:19px}#login .marca small{font-size:10px;letter-spacing:.14em}
+  #login .hero{flex-direction:column;text-align:center;gap:14px}#login .hero img{width:150px;height:150px}#login h1{font-size:25px}#login .hero p{font-size:13.5px}
+  #login .kpis{gap:20px;justify-content:center}#login .kpis b{font-size:21px}#login .cita{display:none}
+  #login .form{padding:18px 14px 34px}
+}
+
+/* ---- barra de arriba (principio y app) ---- */
+.barra{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:10px 14px;background:#fff;border-bottom:3px solid var(--gold)}
+.barra img{width:46px;height:46px;border-radius:50%;border:2px solid var(--gold);object-fit:cover;cursor:pointer;flex:none}
+.barra .t b{display:block;font-size:15px;letter-spacing:.05em}.barra .t small{display:block;font-size:11px;color:var(--muted)}
+.barra .der{margin-left:auto;text-align:right;font-size:11.5px}
+.barra .der a{color:var(--nc);font-weight:700;text-decoration:none;cursor:pointer}
+#gps{font-size:11.5px;color:var(--ok);margin-top:2px}#gps.bad{color:var(--bad)}
+.cuerpo{max-width:560px;margin:0 auto;padding:16px 14px 100px}
+
+/* ---- principio ---- */
+.bienv{background:radial-gradient(900px 500px at 30% 10%,#2a3660 0%,#141c33 60%,#0b1020 100%);color:#fff;border-radius:16px;padding:22px 20px;text-align:center;margin-bottom:14px}
+.bienv img{width:110px;height:110px;border-radius:50%;border:3px solid var(--gold);object-fit:cover}
+.bienv h2{margin:10px 0 4px;font-size:22px}.bienv h2 em{color:var(--gold);font-style:normal}.bienv p{margin:0;color:#cbd5e1;font-size:13.5px;line-height:1.5}
+.bienv .mini{display:flex;justify-content:center;gap:26px;margin-top:14px}.bienv .mini b{display:block;font-size:22px;font-family:ui-monospace,Consolas,monospace}.bienv .mini span{font-size:11px;color:#cbd5e1}
+
+/* ---- tarjetas y formulario ---- */
+.box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.box h3{margin:0 0 4px;font-size:15px}.box .nota{font-size:12.5px;color:var(--muted);line-height:1.5;margin:0 0 10px}
+.cnt{text-align:center;font-size:12.5px;color:var(--muted);margin:2px 0 12px}
+.cnt b{color:var(--nc)}
+label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#374151}label.l .op{color:var(--muted);font-weight:400}
+.cuerpo input[type=text],.cuerpo input[type=tel],.cuerpo textarea,.cuerpo select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-size:15px;font-family:inherit}
+.cuerpo textarea{min-height:64px;resize:vertical}
+.fotos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.foto{position:relative;background:#f9fafb;border:1.5px dashed #cbd5e1;border-radius:12px;height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;overflow:hidden}
+.foto.big{grid-column:1/-1;height:136px}.foto.ok{border:2px solid var(--ok)}
 .foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.foto .ico{font-size:28px}.foto .txt{font-size:11.5px;color:#8ea3b5;margin-top:3px;text-align:center;padding:0 6px}
+.foto .ico{font-size:28px}.foto .txt{font-size:12px;color:var(--muted);margin-top:3px;text-align:center;padding:0 6px}
 .foto input{display:none}
-.foto .up{position:absolute;bottom:4px;left:6px;font-size:10px;background:#000a;padding:2px 6px;border-radius:6px}
-.foto .chk{position:absolute;top:5px;right:7px;background:#22c55e;color:#04240f;border-radius:50%;width:22px;height:22px;font-size:14px;display:none;align-items:center;justify-content:center;font-weight:800}
+.foto .up{position:absolute;bottom:5px;left:6px;font-size:10.5px;background:#000b;color:#fff;padding:2px 7px;border-radius:6px}
+.foto .chk{position:absolute;top:5px;right:7px;background:var(--ok);color:#fff;border-radius:50%;width:22px;height:22px;font-size:14px;display:none;align-items:center;justify-content:center;font-weight:800}
 .foto.ok .chk{display:flex}
-.int{display:flex;gap:10px;margin-top:6px}
-.int button{flex:1;padding:15px;border:none;border-radius:12px;font-weight:800;font-size:15px;cursor:pointer;background:#22303f;color:#b9c4d0}
-.int button.on-si{background:#16a34a;color:#fff}.int button.on-no{background:#ef4444;color:#fff}
-#save{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:#E8620C;color:#fff;border:none;padding:18px;font-size:17px;font-weight:800;cursor:pointer}
-#save:disabled{background:#555}
-.cnt{text-align:center;font-size:12px;color:#8ea3b5;margin:10px 0}
-.toast{position:fixed;bottom:82px;left:50%;transform:translateX(-50%);background:#0c3a26;color:#9ff0c8;padding:11px 16px;border-radius:10px;font-size:13px;z-index:99;max-width:90%;display:none}
-/* 26-sep-2026: se quito la pantalla de "Entrar". Jose: "tan solo con abrir el
-   app ya pueda" -sin tocar nada antes de ver el formulario-. El permiso de
-   GPS se pide solo, apenas carga la pagina (ver el script, mas abajo).
+.ops{display:flex;gap:8px;flex-wrap:wrap}
+.ops button{flex:1 1 30%;padding:14px 8px;border:1px solid var(--line);border-radius:12px;font-weight:800;font-size:14px;cursor:pointer;background:#fff;color:#374151;font-family:inherit}
+.ops button.on{background:var(--side);color:var(--gold);border-color:var(--side)}
+.ops button.on.si{background:var(--ok);color:#fff;border-color:var(--ok)}.ops button.on.no{background:var(--bad);color:#fff;border-color:var(--bad)}
+#save{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:560px;background:var(--side);color:var(--gold);border:0;border-top:3px solid var(--gold);padding:17px;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit;display:none}
+#save:disabled{opacity:.6}
+.toast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#0c3a26;color:#bbf7d0;padding:11px 16px;border-radius:10px;font-size:13px;z-index:99;max-width:90%;display:none}
 
-   26-sep-2026, mas tarde: Jose pidio DE VUELTA un paso antes del formulario,
-   pero no una clave -una foto-. Es la foto de la cuadra donde arranca el
-   recorrido de hoy: con esa foto se guarda la primera ubicacion, que sirve
-   despues para saber que barrio se trabajo. Hasta que esa foto no sube, el
-   formulario de negocios (main) sigue oculto. */
-#zona,#quien{padding:22px 18px;text-align:center}
-#zona .wm,#quien .wm{font-size:22px;font-weight:800;margin:6px 0 4px}
-#zona .sl,#quien .sl{font-size:13.5px;color:#8ea3b5;margin-bottom:16px;line-height:1.5}
-#zona input[type=text]{margin-bottom:14px}
-.quien{display:flex;gap:10px}
-.quien button{flex:1;padding:22px 10px;border:none;border-radius:14px;font-weight:800;font-size:17px;cursor:pointer;background:#18222e;color:#eaf1f8;border:1.5px solid #2b3a4a}
-.quien button:active{background:#22303f}
-#quien_actual{font-size:11px;color:#7fd0a3;text-decoration:underline;cursor:pointer;display:inline-block;margin-left:8px}
+/* ---- medallón: de qué se trata ---- */
+#med-modal{position:fixed;inset:0;background:rgba(11,16,32,.72);z-index:60;display:none;align-items:center;justify-content:center;padding:18px}#med-modal.on{display:flex}
+#med-modal .mm{background:#fff;border-radius:18px;max-width:420px;width:100%;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.4);position:relative}
+#med-modal .mm img{width:100%;height:230px;object-fit:cover;background:#141c33;display:block}
+#med-modal .tx{padding:18px 20px 20px}#med-modal small{font-size:11px;letter-spacing:.16em;color:#8a6d2f;font-weight:800}
+#med-modal h3{font-size:22px;margin:4px 0 2px}#med-modal .rol{color:var(--muted);font-size:13px;margin-bottom:10px}#med-modal p{font-size:14px;line-height:1.55;margin:0 0 10px}
+#med-modal .cerrar{position:absolute;top:8px;right:12px;border:0;background:#fffc;border-radius:50%;width:32px;height:32px;font-size:20px;cursor:pointer}
 </style></head><body>
-<header><b>🐕 SABUESO</b><span id="quien_actual" style="display:none" onclick="cambiarQuien()"></span><div id="gps" class="bad">📍 Obteniendo ubicación…</div></header>
-<!-- 26-sep-2026: Jose pidio identificar QUIEN hace el recorrido -Gloria o Jose,
-     dos celulares distintos-. Se pregunta una sola vez y queda guardado en
-     este celular (localStorage); para cambiarlo, tocar el nombre en el
-     encabezado. -->
-<div id="quien">
-  <img src="assets/logo-sabueso.png" alt="Sabueso" style="width:120px;height:120px;border-radius:50%;object-fit:cover;margin-bottom:10px">
-  <div class="wm">👋 ¿Quién eres?</div>
-  <div class="sl">Para saber quién hizo cada visita de campo.</div>
-  <div class="quien">
-    <button onclick="elegirQuien('Gloria')">Gloria</button>
-    <button onclick="elegirQuien('José')">José</button>
+
+<!-- ===================== 1 · INGRESAR ===================== -->
+<div id="login" class="pant">
+  <div class="lado">
+    <div class="marca"><img src="assets/medallon-sabueso.jpg" alt=""><div><b>SABUESO</b><small>NEGOCIOS CUÁNTICOS · VISITAS EN FRÍO</small></div></div>
+    <div class="hero"><img src="assets/medallon-sabueso.jpg" alt="Sabueso Boris"><div><h1>Sabueso, el olfato que <em>encuentra clientes en la calle</em>.</h1><p>Visitamos negocio por negocio: foto de la fachada, lo que compran, su tarjeta y si les interesó. Cada visita queda con su punto en el mapa, lista para que la siguiente herramienta haga el seguimiento.</p></div></div>
+    <div class="kpis"><div><b id="k-vis">—</b><span>negocios visitados</span></div><div><b id="k-int">—</b><span>interesados</span></div><div><b id="k-zon">—</b><span>recorridos</span></div></div>
+    <div class="cita">«El sabueso tiene olfato de calle: confirma y encuentra lo que desde el escritorio no se ve.»</div>
   </div>
+  <div class="form"><div class="card2">
+    <h2>Ingresar</h2><div class="sub">Entra con tu empresa, usuario, cédula y clave.</div>
+    <label>Empresa</label><select id="l-emp"></select>
+    <label>Usuario</label><input id="l-usr" autocomplete="username" placeholder="Tu nombre">
+    <label>Cédula</label><input id="l-ced" inputmode="numeric" placeholder="Solo números">
+    <label>Clave</label><input id="l-pwd" type="password" autocomplete="current-password">
+    <button class="entrar" onclick="entrar()">Entrar</button>
+    <div class="err" id="l-err"></div>
+    <div class="pie">SABUESO · UNA HERRAMIENTA DE CREADOR · POWERED BY NEGOCIOS CUÁNTICOS</div>
+  </div></div>
 </div>
-<div id="zona" style="display:none">
-  <div class="wm">📍 Cuadra donde arrancas</div>
-  <div class="sl">Antes de empezar, toma una foto de la cuadra o el punto donde vas a comenzar el recorrido de hoy. Con eso queda guardada la ubicación de inicio, para saber después qué barrio se trabajó.</div>
-  <input type="text" id="zona_nombre" placeholder="Barrio o zona (opcional)">
-  <div class="fotos"><div class="foto big" onclick="pick('zona')"><div class="ico">🧭</div><div class="txt">Tomar foto de la cuadra donde arrancas</div><span class="chk">✓</span><span class="up" style="display:none"></span><input type="file" accept="image/*" capture="environment" id="in_zona" onchange="capZona(this)"></div></div>
+
+<!-- barra común a principio y app -->
+<div class="barra" id="barra" style="display:none">
+  <img src="assets/medallon-sabueso.jpg" alt="Sabueso" title="Toca para ver de qué se trata" onclick="medAbrir()">
+  <div class="t"><b>SABUESO</b><small id="b-emp"></small></div>
+  <div class="der"><div id="b-usr"></div><div id="gps" class="bad">📍 Buscando ubicación…</div><a onclick="salir()" id="b-salir">Salir</a></div>
 </div>
-<main style="display:none">
-  <div class="cnt" id="cnt">Hoy: 0 negocios</div>
 
-  <label>1️⃣ Foto de la FACHADA del negocio</label>
-  <div class="fotos"><div class="foto big" onclick="pick('fachada')"><div class="ico">🏪</div><div class="txt">Tomar foto de la fachada</div><span class="chk">✓</span><span class="up" style="display:none"></span><input type="file" accept="image/*" capture="environment" id="in_fachada" onchange="cap('fachada',this)"></div></div>
+<!-- ===================== 2 · PRINCIPIO ===================== -->
+<div id="principio" class="pant"><div class="cuerpo">
+  <div class="bienv">
+    <img src="assets/medallon-sabueso.jpg" alt="">
+    <h2>Hola, <em id="p-usr"></em></h2>
+    <p>Hoy sales a la calle por <b id="p-emp"></b>. Antes de la primera visita, marca dónde arrancas.</p>
+    <div class="mini"><div><b id="p-hoy">0</b><span>visitas hoy</span></div><div><b id="p-int">0</b><span>interesados hoy</span></div></div>
+  </div>
+  <div class="box">
+    <h3>📍 Cuadra donde arrancas</h3>
+    <p class="nota">Toma una foto de la cuadra o el punto donde empiezas el recorrido de hoy. Así queda guardada la ubicación de inicio y después se sabe qué barrio se trabajó.</p>
+    <input type="text" id="zona_nombre" placeholder="Barrio o zona (opcional)">
+    <div class="fotos" style="margin-top:10px"><div class="foto big" onclick="pick('zona')"><div class="ico">🧭</div><div class="txt">Tomar foto de la cuadra donde arrancas</div><span class="chk">✓</span><span class="up" style="display:none"></span><input type="file" accept="image/*" capture="environment" id="in_zona" onchange="capZona(this)"></div></div>
+  </div>
+  <div class="cnt" id="p-ya" style="display:none"><a href="#" onclick="abrirApp();return false" style="color:var(--nc);font-weight:700">Ya tomé la foto de inicio hoy · seguir visitando →</a></div>
+</div></div>
 
-  <label>2️⃣ 2 fotos de lo que está comprando <span class="op">(las botas/dotación que maneja)</span></label>
-  <div class="fotos">
-    <div class="foto" onclick="pick('comp1')"><div class="ico">📦</div><div class="txt">Producto 1</div><span class="chk">✓</span><span class="up" style="display:none"></span><input type="file" accept="image/*" capture="environment" id="in_comp1" onchange="cap('comp1',this)"></div>
-    <div class="foto" onclick="pick('comp2')"><div class="ico">📦</div><div class="txt">Producto 2</div><span class="chk">✓</span><span class="up" style="display:none"></span><input type="file" accept="image/*" capture="environment" id="in_comp2" onchange="cap('comp2',this)"></div>
+<!-- ===================== 3 · APP: una visita ===================== -->
+<div id="app" class="pant"><div class="cuerpo">
+  <div class="cnt" id="cnt">Hoy: <b>0</b> negocios</div>
+
+  <!-- Las fotos son las MISMAS para todos los clientes -->
+  <div class="box">
+    <h3>Fotos de la visita</h3>
+    <label class="l">1️⃣ Fachada del negocio</label>
+    <div class="fotos"><div class="foto big" onclick="pick('fachada')"><div class="ico">🏪</div><div class="txt">Tomar foto de la fachada</div><span class="chk">✓</span><span class="up" style="display:none"></span><input type="file" accept="image/*" capture="environment" id="in_fachada" onchange="cap('fachada',this)"></div></div>
+    <label class="l">2️⃣ Lo que vende o está comprando <span class="op">(2 fotos)</span></label>
+    <div class="fotos">
+      <div class="foto" onclick="pick('comp1')"><div class="ico">📦</div><div class="txt">Producto 1</div><span class="chk">✓</span><span class="up" style="display:none"></span><input type="file" accept="image/*" capture="environment" id="in_comp1" onchange="cap('comp1',this)"></div>
+      <div class="foto" onclick="pick('comp2')"><div class="ico">📦</div><div class="txt">Producto 2</div><span class="chk">✓</span><span class="up" style="display:none"></span><input type="file" accept="image/*" capture="environment" id="in_comp2" onchange="cap('comp2',this)"></div>
+    </div>
+    <label class="l">3️⃣ Tarjeta del negocio</label>
+    <div class="fotos"><div class="foto big" onclick="pick('tarjeta')"><div class="ico">💳</div><div class="txt">Tomar foto de la tarjeta</div><span class="chk">✓</span><span class="up" style="display:none"></span><input type="file" accept="image/*" capture="environment" id="in_tarjeta" onchange="cap('tarjeta',this)"></div></div>
   </div>
 
-  <label>3️⃣ Foto de la TARJETA del negocio</label>
-  <div class="fotos"><div class="foto big" onclick="pick('tarjeta')"><div class="ico">💳</div><div class="txt">Tomar foto de la tarjeta</div><span class="chk">✓</span><span class="up" style="display:none"></span><input type="file" accept="image/*" capture="environment" id="in_tarjeta" onchange="cap('tarjeta',this)"></div></div>
+  <!-- El formulario CAMBIA según el cliente (se pinta desde CLIENTES) -->
+  <div class="box"><h3>Datos del negocio</h3><div id="campos"></div></div>
 
-  <label>Nombre del negocio <span class="op">(opcional)</span></label><input type="text" id="nombre" placeholder="Ej: Dotaciones El Obrero">
-  <label>¿Qué vende? <span class="op">(opcional)</span></label><input type="text" id="vende" placeholder="Botas, ropa de trabajo, guantes…">
-  <label>¿A quién le compra? <span class="op">(opcional)</span></label><input type="text" id="compra" placeholder="Proveedor/marca de botas que maneja">
-  <label>Teléfono <span class="op">(opcional)</span></label><input type="tel" id="tel" inputmode="tel" placeholder="Cel o fijo">
-  <label>Ciudad / barrio <span class="op">(opcional)</span></label><input type="text" id="ciudad" placeholder="Dónde estás">
-  <label>Notas <span class="op">(opcional)</span></label><textarea id="notas" placeholder="Con quién hablaste, tamaño, observaciones…"></textarea>
-
-  <label>¿Le interesó? (le dejaste el volante)</label>
-  <div class="int"><button type="button" id="i_si" onclick="setInt('si')">🔥 Interesado</button><button type="button" id="i_no" onclick="setInt('no')">❌ No interesado</button></div>
-</main>
-<button id="save" onclick="guardar()" style="display:none">💾 Guardar negocio</button>
+  <div class="box">
+    <h3>¿Le interesó?</h3>
+    <div class="ops" id="interes">
+      <button type="button" class="si" data-v="si" onclick="setInt(this)">🔥 Interesado</button>
+      <button type="button" class="no" data-v="no" onclick="setInt(this)">❌ No interesa</button>
+      <button type="button" data-v="sin_decisor" onclick="setInt(this)">⏳ Sin decisor</button>
+    </div>
+  </div>
+</div></div>
+<button id="save" onclick="guardar()">💾 Guardar visita</button>
 <div class="toast" id="toast"></div>
+
+<div id="med-modal" onclick="if(event.target===this)this.classList.remove('on')"><div class="mm">
+  <button class="cerrar" onclick="document.getElementById('med-modal').classList.remove('on')">×</button>
+  <img src="assets/medallon-sabueso.jpg" alt="">
+  <div class="tx"><small>SABUESO</small><h3>Boris</h3><div class="rol">Generador de ventas · Presencial</div>
+  <p>El sabueso tiene olfato de calle. Visita, confirma y encuentra lo que desde el escritorio no se ve.</p>
+  <p>Presencial: las visitas en frío. Cuántos negocios se visitaron, cuáles se descartaron y cuáles quedaron interesados.</p></div>
+</div></div>
+
 <script>
 const SB='https://fnayedgvamxktxfvywwl.supabase.co', K='sb_publishable_NVTYNkJ0V6obLwgwjXza1g_3Ihp-xMv';
-let pos={lat:null,lng:null}, urls={fachada:null,comp1:null,comp2:null,tarjeta:null}, interes='';
-let VENDEDOR=null, zonaUrl=null;
-/* 26-sep-2026: Gloria y José son los dos que salen a campo, cada uno con su
-   celular. Se pregunta UNA vez y queda guardado en ESTE celular; para
-   cambiarlo (si algún día comparten equipo) se toca el nombre en el
-   encabezado. */
-function pintarQuien(){ const q=document.getElementById('quien_actual'); if(!q) return; if(VENDEDOR){ q.style.display='inline-block'; q.textContent=VENDEDOR; } else q.style.display='none'; }
-function elegirQuien(nombre){
-  VENDEDOR=nombre; localStorage.setItem('barrido_quien',nombre); pintarQuien();
-  document.getElementById('quien').style.display='none';
-  document.getElementById('zona').style.display=zonaUrl?'none':'block';
-  if(zonaUrl){ document.querySelector('main').style.display='block'; document.getElementById('save').style.display='block'; }
-}
-function cambiarQuien(){
-  document.getElementById('quien').style.display='block';
-  document.getElementById('zona').style.display='none';
-}
-(function initQuien(){
-  const q=localStorage.getItem('barrido_quien');
-  if(q){ VENDEDOR=q; pintarQuien(); document.getElementById('quien').style.display='none'; document.getElementById('zona').style.display='block'; }
+const H={apikey:K,Authorization:'Bearer '+K};
+
+/* ================= CLIENTES =================
+   Cada cliente = una entrada. 4 dic 2026: Sabueso todavía NO tiene clientes
+   trabajando; solo existe «demo» para probar. Para sumar un cliente se copia
+   el bloque, se le cambia la clave (es lo que queda en la columna «empresa»
+   de la base), el nombre y, si hace falta, los campos.
+   - clave: si se deja vacía, entra sin clave. OJO: es una clave del navegador,
+     sirve para no confundir empresas, NO protege datos.
+   - campos: el formulario de ese cliente. «col» = columna de
+     nc_barrido_presencial donde se guarda (nombre, ciudad, direccion, vende,
+     compra_a, telefono, notas). Un campo SIN col se guarda dentro de notas
+     como «Etiqueta: valor».
+   - tipo: texto | tel | largo | opciones (con «ops»). */
+const CAMPOS_BASE=[
+  {id:'nombre',  col:'nombre',  et:'Nombre del negocio', ph:'Ej: Dotaciones El Obrero'},
+  {id:'vende',   col:'vende',   et:'¿Qué vende?', ph:'Qué productos maneja'},
+  {id:'compra',  col:'compra_a',et:'¿A quién le compra?', ph:'Proveedor o marca que maneja'},
+  {id:'tel',     col:'telefono',et:'Teléfono', tipo:'tel', ph:'Celular o fijo'},
+  {id:'dir',     col:'direccion',et:'Dirección', ph:'Calle, carrera, número'},
+  {id:'ciudad',  col:'ciudad',  et:'Ciudad / barrio', ph:'Dónde estás'},
+  {id:'notas',   col:'notas',   et:'Notas', tipo:'largo', ph:'Con quién hablaste, tamaño, observaciones…'}
+];
+const CLIENTES={
+  demo:{nombre:'Demostración (pruebas)', clave:'', campos:CAMPOS_BASE}
+};
+
+let S=null;                 // sesión: {emp, usr, ced}
+let pos={lat:null,lng:null}, urls={}, interes='', zonaUrl=null;
+const $=id=>document.getElementById(id);
+const hoyKey=()=>new Date().toISOString().slice(0,10);
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',3500);}
+function cli(){return CLIENTES[S.emp]||{nombre:S.emp,clave:'',campos:CAMPOS_BASE};}
+function pant(id){document.querySelectorAll('.pant').forEach(p=>p.classList.toggle('on',p.id===id));$('barra').style.display=id==='login'?'none':'flex';$('save').style.display=id==='app'?'block':'none';window.scrollTo(0,0);}
+function medAbrir(){$('med-modal').classList.add('on');}
+
+/* ---------- 1 · Ingresar ---------- */
+(function llenarEmpresas(){
+  const sel=$('l-emp');
+  sel.innerHTML='<option value="">Escoge la empresa…</option>'+Object.entries(CLIENTES).map(([k,c])=>`<option value="${k}">${c.nombre}</option>`).join('');
 })();
-function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',3500);}
-function gps(){navigator.geolocation.getCurrentPosition(p=>{pos.lat=p.coords.latitude;pos.lng=p.coords.longitude;const g=document.getElementById('gps');g.className='';g.textContent='📍 Ubicación lista ('+pos.lat.toFixed(5)+', '+pos.lng.toFixed(5)+')';},e=>{const g=document.getElementById('gps');g.className='bad';g.textContent='📍 Activa el permiso de ubicación y recarga';},{enableHighAccuracy:true,timeout:15000});}
-/* 26-sep-2026: sin pantalla de entrada, el permiso de GPS se pide de una vez
-   al cargar la pagina. Va en try/catch: si el navegador lo bloquea por no
-   venir de un clic, igual se sigue pidiendo cada vez que se toma una foto
-   (ver cap()), asi que el permiso termina saliendo de todas formas. */
-try{ gps(); }catch(e){ console.warn('GPS',e); }
-function pick(k){document.getElementById('in_'+k).click();}
+async function kpis(){   // contadores de la entrada, de toda la base de Sabueso
+  const n=async q=>{try{const r=await fetch(SB+'/rest/v1/'+q,{method:'HEAD',headers:{...H,Prefer:'count=exact'}});return +(r.headers.get('content-range')||'/0').split('/')[1]||0;}catch(e){return 0;}};
+  const f=x=>x.toLocaleString('es-CO');
+  $('k-vis').textContent=f(await n('nc_barrido_presencial?select=id'));
+  $('k-int').textContent=f(await n('nc_barrido_presencial?select=id&interesado=eq.si'));
+  $('k-zon').textContent=f(await n('nc_barrido_zona?select=id'));
+}
+function entrar(){
+  const emp=$('l-emp').value, usr=$('l-usr').value.trim(), ced=$('l-ced').value.replace(/\D/g,''), pwd=$('l-pwd').value;
+  const e=$('l-err');
+  if(!emp){e.textContent='Escoge la empresa.';return;}
+  if(!usr){e.textContent='Escribe tu usuario.';return;}
+  if(!ced){e.textContent='Escribe tu cédula.';return;}
+  const c=CLIENTES[emp]; if(c&&c.clave&&pwd!==c.clave){e.textContent='La clave no es correcta.';return;}
+  e.textContent='';
+  S={emp,usr,ced}; localStorage.setItem('sabueso_sesion',JSON.stringify(S));
+  arrancar();
+}
+function salir(){
+  localStorage.removeItem('sabueso_sesion'); S=null; zonaUrl=null;
+  $('l-pwd').value=''; pant('login'); kpis();
+}
+document.querySelectorAll('#login input').forEach(i=>i.addEventListener('keydown',ev=>{if(ev.key==='Enter')entrar();}));
+
+/* ---------- 2 · Principio ---------- */
+function arrancar(){
+  $('b-emp').textContent=cli().nombre; $('b-usr').textContent='👤 '+S.usr;
+  $('p-usr').textContent=S.usr; $('p-emp').textContent=cli().nombre;
+  pintarCampos(); contadores();
+  try{gps();}catch(e){}
+  // si ya tomó la foto de inicio hoy con esta empresa, puede seguir directo
+  const z=localStorage.getItem('sabueso_zona_'+S.emp+'_'+hoyKey());
+  $('p-ya').style.display=z?'block':'none';
+  pant('principio');
+}
+function abrirApp(){pant('app');}
+
+/* ---------- GPS y fotos ---------- */
+function gps(){navigator.geolocation.getCurrentPosition(p=>{pos.lat=p.coords.latitude;pos.lng=p.coords.longitude;const g=$('gps');g.className='';g.textContent='📍 Ubicación lista';},
+  ()=>{const g=$('gps');g.className='bad';g.textContent='📍 Activa la ubicación';},{enableHighAccuracy:true,timeout:15000});}
+function pick(k){$('in_'+k).click();}
+async function subir(f,k){
+  const ext=(f.name.split('.').pop()||'jpg').toLowerCase();
+  const path='barrido/'+(S.emp||'sin')+'/'+Date.now()+'-'+k+'.'+ext;
+  const r=await fetch(SB+'/storage/v1/object/documentos/'+path,{method:'POST',headers:H,body:f});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  return SB+'/storage/v1/object/public/documentos/'+path;
+}
+function verFoto(input){const box=input.parentElement;let img=box.querySelector('img');if(!img){img=document.createElement('img');box.appendChild(img);}img.src=URL.createObjectURL(input.files[0]);const up=box.querySelector('.up');up.style.display='block';up.textContent='subiendo…';return box;}
 async function cap(k,input){
-  const f=input.files&&input.files[0]; if(!f) return;
-  const box=input.parentElement;
-  const url=URL.createObjectURL(f); let img=box.querySelector('img'); if(!img){img=document.createElement('img');box.appendChild(img);} img.src=url;
-  const up=box.querySelector('.up'); up.style.display='block'; up.textContent='subiendo…';
-  /* 26-sep-2026, Jose: "cuando ponga la foto, que ponga el punto de GPS de
-     donde se tomo esa foto". Antes el punto se refrescaba justo despues de
-     GUARDAR el negocio anterior -la ubicacion de donde se acababa de estar,
-     no de a donde se acaba de llegar-. Ahora se vuelve a pedir la ubicacion
-     en el momento mismo de tomar cada foto, para que quede la de ESTE
-     negocio y se pueda levantar el plano de verdad de por donde se paso. */
-  try{ gps(); }catch(e){}
-  try{
-    const ext=(f.name.split('.').pop()||'jpg').toLowerCase();
-    const path='barrido/'+Date.now()+'-'+k+'.'+ext;
-    const r=await fetch(SB+'/storage/v1/object/documentos/'+path,{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K},body:f});
-    if(!r.ok) throw new Error('HTTP '+r.status);
-    urls[k]=SB+'/storage/v1/object/public/documentos/'+path;
-    box.classList.add('ok'); up.textContent='✓ subida';
-  }catch(e){ up.textContent='error, reintenta'; toast('No subió la foto: '+e.message); }
+  if(!input.files||!input.files[0]) return;
+  const box=verFoto(input); try{gps();}catch(e){}   // el punto es el de ESTA foto, no el de la visita anterior
+  try{urls[k]=await subir(input.files[0],k);box.classList.add('ok');box.querySelector('.up').textContent='✓ subida';}
+  catch(e){box.querySelector('.up').textContent='error, reintenta';toast('No subió la foto: '+e.message);}
 }
-/* La foto de la cuadra donde arranca el recorrido. Sube la foto, pide GPS
-   fresco en ese mismo instante, guarda un registro aparte en nc_barrido_zona
-   (no en nc_barrido_presencial, que es de negocios uno por uno) y con eso
-   ya se puede abrir el formulario de negocios. */
 async function capZona(input){
-  const f=input.files&&input.files[0]; if(!f) return;
-  const box=input.parentElement;
-  const url=URL.createObjectURL(f); let img=box.querySelector('img'); if(!img){img=document.createElement('img');box.appendChild(img);} img.src=url;
-  const up=box.querySelector('.up'); up.style.display='block'; up.textContent='subiendo…';
-  try{ gps(); }catch(e){}
+  if(!input.files||!input.files[0]) return;
+  const box=verFoto(input); try{gps();}catch(e){}
   try{
-    const ext=(f.name.split('.').pop()||'jpg').toLowerCase();
-    const path='barrido/'+Date.now()+'-zona.'+ext;
-    const r=await fetch(SB+'/storage/v1/object/documentos/'+path,{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K},body:f});
-    if(!r.ok) throw new Error('HTTP '+r.status);
-    zonaUrl=SB+'/storage/v1/object/public/documentos/'+path;
-    box.classList.add('ok'); up.textContent='✓ subida';
-    await new Promise(res=>setTimeout(res,600));   // le da un respiro al GPS para que alcance a resolver
-    const rec={empresa:'feroz',vendedor:VENDEDOR,barrio:document.getElementById('zona_nombre').value.trim()||null,lat:pos.lat,lng:pos.lng,foto_url:zonaUrl};
-    try{ await fetch(SB+'/rest/v1/nc_barrido_zona',{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify(rec)}); }catch(e){}
-    document.getElementById('zona').style.display='none';
-    document.querySelector('main').style.display='block';
-    document.getElementById('save').style.display='block';
-    window.scrollTo(0,0);
-  }catch(e){ up.textContent='error, reintenta'; toast('No subió la foto: '+e.message); }
+    zonaUrl=await subir(input.files[0],'zona');box.classList.add('ok');box.querySelector('.up').textContent='✓ subida';
+    await new Promise(r=>setTimeout(r,600));   // respiro para que el GPS alcance a resolver
+    const rec={empresa:S.emp,vendedor:S.usr,barrio:$('zona_nombre').value.trim()||null,lat:pos.lat,lng:pos.lng,foto_url:zonaUrl};
+    try{await fetch(SB+'/rest/v1/nc_barrido_zona',{method:'POST',headers:{...H,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(rec)});}catch(e){}
+    localStorage.setItem('sabueso_zona_'+S.emp+'_'+hoyKey(),zonaUrl);
+    abrirApp();
+  }catch(e){box.querySelector('.up').textContent='error, reintenta';toast('No subió la foto: '+e.message);}
 }
-function setInt(v){interes=v;['si','no'].forEach(x=>document.getElementById('i_'+x).className='');document.getElementById('i_'+v).className='on-'+v;}
-function hoyCount(){return +(localStorage.getItem('barrido_hoy_'+new Date().toDateString())||0);}
-function setCnt(){document.getElementById('cnt').textContent='Hoy: '+hoyCount()+' negocios';}
-setCnt();
+
+/* ---------- 3 · Formulario del cliente ---------- */
+function pintarCampos(){
+  $('campos').innerHTML=cli().campos.map(c=>{
+    const lab=`<label class="l">${c.et} <span class="op">(opcional)</span></label>`;
+    if(c.tipo==='largo') return lab+`<textarea id="f_${c.id}" placeholder="${c.ph||''}"></textarea>`;
+    if(c.tipo==='opciones') return lab+`<select id="f_${c.id}"><option value="">—</option>${(c.ops||[]).map(o=>`<option>${o}</option>`).join('')}</select>`;
+    return lab+`<input type="${c.tipo==='tel'?'tel':'text'}" ${c.tipo==='tel'?'inputmode="tel"':''} id="f_${c.id}" placeholder="${c.ph||''}">`;
+  }).join('');
+}
+function setInt(b){interes=b.dataset.v;document.querySelectorAll('#interes button').forEach(x=>x.classList.toggle('on',x===b));}
+function cuenta(t){return +(localStorage.getItem('sabueso_'+t+'_'+S.emp+'_'+hoyKey())||0);}
+function contadores(){$('cnt').innerHTML='Hoy: <b>'+cuenta('hoy')+'</b> negocios · <b>'+cuenta('int')+'</b> interesados';$('p-hoy').textContent=cuenta('hoy');$('p-int').textContent=cuenta('int');}
+function limpiar(){
+  urls={}; interes='';
+  cli().campos.forEach(c=>{const el=$('f_'+c.id);if(el)el.value='';});
+  document.querySelectorAll('#app .foto').forEach(b=>{b.classList.remove('ok');const i=b.querySelector('img');if(i)i.remove();const u=b.querySelector('.up');if(u)u.style.display='none';const n=b.querySelector('input');if(n)n.value='';});
+  document.querySelectorAll('#interes button').forEach(x=>x.classList.remove('on'));
+}
 async function guardar(){
   if(!urls.fachada){toast('Toma al menos la foto de la fachada');return;}
-  const btn=document.getElementById('save'); btn.disabled=true; btn.textContent='Guardando…';
-  const val=id=>document.getElementById(id).value.trim();
-  const rec={empresa:'feroz',nombre:val('nombre')||null,ciudad:val('ciudad')||null,lat:pos.lat,lng:pos.lng,
-    vende:val('vende')||null,compra_a:val('compra')||null,interesado:interes||null,
-    telefono:val('tel').replace(/[^0-9+]/g,'')||null,
-    foto_negocio:urls.fachada,foto_ref1:urls.comp1,foto_ref2:urls.comp2,foto_tarjeta:urls.tarjeta,
-    notas:val('notas')||null,vendedor:VENDEDOR};
+  const btn=$('save'); btn.disabled=true; btn.textContent='Guardando…';
+  const rec={empresa:S.emp,vendedor:S.usr,lat:pos.lat,lng:pos.lng,interesado:interes||null,
+    foto_negocio:urls.fachada||null,foto_ref1:urls.comp1||null,foto_ref2:urls.comp2||null,foto_tarjeta:urls.tarjeta||null};
+  const extra=[];
+  cli().campos.forEach(c=>{
+    let v=($('f_'+c.id)||{}).value; v=(v||'').trim(); if(!v) return;
+    if(c.col==='telefono') v=v.replace(/[^0-9+]/g,'');
+    if(c.col) rec[c.col]=v; else extra.push(c.et+': '+v);
+  });
+  if(extra.length) rec.notas=[rec.notas,...extra].filter(Boolean).join('\n');
   try{
-    const r=await fetch(SB+'/rest/v1/nc_barrido_presencial',{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify(rec)});
+    const r=await fetch(SB+'/rest/v1/nc_barrido_presencial',{method:'POST',headers:{...H,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(rec)});
     if(!r.ok) throw new Error('HTTP '+r.status);
-    const k='barrido_hoy_'+new Date().toDateString(); localStorage.setItem(k,hoyCount()+1); setCnt();
-    toast('✅ Negocio guardado');
-    ['nombre','vende','compra','tel','ciudad','notas'].forEach(id=>document.getElementById(id).value='');
-    urls={fachada:null,comp1:null,comp2:null,tarjeta:null}; interes='';
-    document.querySelectorAll('.foto').forEach(b=>{b.classList.remove('ok');const i=b.querySelector('img');if(i)i.remove();const u=b.querySelector('.up');if(u)u.style.display='none';});
-    ['si','no'].forEach(x=>document.getElementById('i_'+x).className='');
-    gps();
-  }catch(e){ toast('No guardó: '+e.message); }
-  btn.disabled=false; btn.textContent='💾 Guardar negocio';
+    const sube=t=>localStorage.setItem('sabueso_'+t+'_'+S.emp+'_'+hoyKey(),cuenta(t)+1);
+    sube('hoy'); if(interes==='si') sube('int'); contadores();
+    toast('✅ Visita guardada'); limpiar(); window.scrollTo(0,0); try{gps();}catch(e){}
+  }catch(e){toast('No guardó: '+e.message);}
+  btn.disabled=false; btn.textContent='💾 Guardar visita';
 }
+
+/* ---------- arranque ----------
+   Dentro de Creador: barrido.html?empresa=<clave>&usuario=<nombre> entra directo.
+   Suelta: si ya entró antes en este celular, sigue con su sesión. */
+(function(){
+  const q=new URLSearchParams(location.search);
+  if(q.get('empresa')){S={emp:q.get('empresa').toLowerCase(),usr:q.get('usuario')||'Creador',ced:q.get('cedula')||''};$('b-salir').style.display='none';arrancar();return;}
+  try{S=JSON.parse(localStorage.getItem('sabueso_sesion')||'null');}catch(e){S=null;}
+  if(S&&S.emp&&S.usr){arrancar();return;}
+  pant('login'); kpis();
+})();
 </script></body></html>
