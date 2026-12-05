@@ -159,7 +159,7 @@ label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#37
 
 <!-- 1 · RUTAS -->
 <section class="pg" id="pg-rutas"><div class="cuerpo">
-  <div class="box"><h3>Zonas de trabajo</h3><p class="nota">Cada zona que se identifica para trabajar. Toca una para ver qué comprende y su mapa.</p>
+  <div class="box"><h3>Zonas de trabajo</h3><p class="nota">Toca la zona que vas a trabajar: sale qué comprende, el mapa con sus establecimientos y el botón para iniciar el barrido con el formulario escogido (<b id="z-form"></b>).</p>
     <div id="z-lista"></div>
     <details class="zdet"><summary><b>＋ Agregar una zona</b></summary>
       <label class="l">Nombre de la zona</label><input type="text" id="z-nom" placeholder="Ej: Zona Av 68">
@@ -170,7 +170,7 @@ label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#37
       <button class="btn" style="margin-top:12px;width:100%" onclick="agregarZona()">Guardar zona</button>
     </details>
   </div>
-  <div class="box"><h3>Inscribir una ruta</h3><p class="nota">Una ruta es una salida a barrer una zona en una fecha, con un formulario.</p>
+  <div class="box"><h3>Programar una ruta para otra fecha</h3><p class="nota">Para dejar agendada una salida a una zona: fecha, formulario y quién la hace.</p>
     <label class="l">Zona</label><select id="r-zona"></select>
     <label class="l">Tramo o detalle <span class="op">(opcional)</span></label><input type="text" id="r-loc" placeholder="Ej: costado occidental, de la calle 68 a la 72">
     <div class="fila"><div><label class="l">Ciudad</label><input type="text" id="r-ciu" placeholder="Bogotá"></div><div><label class="l">Fecha programada</label><input type="date" id="r-fec"></div></div>
@@ -378,10 +378,22 @@ function pintaZonas(){
       ${z.lat!=null?`<div class="zmapa" id="zm-${z.id}"></div><div class="nota">Círculo dorado: lo que abarca la zona (${z.radio_m>=1000?(z.radio_m/1000)+' km':z.radio_m+' m'} a la redonda). Puntos oscuros: establecimientos. Puntos azules: donde arrancó cada barrido.</div>`
         :`<div class="nota" style="margin:10px 0 6px;color:#b45309">Esta zona todavía no tiene punto en el mapa. Márcalo:</div><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="zp-${z.id}" placeholder="Enlace de Google Maps o «4.6601, -74.0872»" style="flex:1;min-width:180px"><button class="btn ghost" onclick="miPunto('zp-${z.id}')">📍 Estoy aquí</button><button class="btn" onclick="marcarZona('${z.id}')">Guardar punto</button></div>`}
       ${P.length?`<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;font-size:13.5px">Ver los ${P.length} establecimientos de la zona</summary><div style="max-height:280px;overflow:auto;margin-top:6px">${P.map(q=>`<div class="pto">${esc(q.nombre)}<span>${esc(q.direccion||'')}</span></div>`).join('')}</div></details>`:''}
-      <button class="btn" style="margin-top:10px" onclick="$('r-zona').value='${z.id}';$('r-zona').scrollIntoView({behavior:'smooth',block:'center'})">Inscribir una ruta en esta zona</button></details>`;}).join('')||'<div class="nota">Todavía no hay zonas. Agrega la primera aquí abajo.</div>';
-  const sel=$('r-zona'), ant=sel.value;
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" onclick="iniciarEnZona('${z.id}')">▶ Iniciar barrido en esta zona</button><button class="btn ghost" onclick="$('r-zona').value='${z.id}';$('r-zona').scrollIntoView({behavior:'smooth',block:'center'})">Programar para otra fecha</button></div></details>`;}).join('')||'<div class="nota">Todavía no hay zonas. Agrega la primera aquí abajo.</div>';
+  $('z-form').textContent=(FORMULARIOS[formElegido()]||{}).nombre||''; const sel=$('r-zona'), ant=sel.value;
   sel.innerHTML=ZONAS.length?ZONAS.map(z=>`<option value="${z.id}">${esc(z.nombre)}${z.ciudad?' · '+esc(z.ciudad):''} (${(PUNTOS[z.id]||[]).length} negocios)</option>`).join(''):'<option value="">Primero agrega una zona</option>';
   if(ant&&ZONAS.some(z=>z.id===ant))sel.value=ant;
+}
+/* Flujo corto (4 dic 2026, José): se escoge el formulario, se oprime la zona y se inicia el barrido. Si la zona ya tiene una ruta
+   sin terminar se sigue con esa; si no, se crea la de hoy con el formulario escogido. */
+async function iniciarEnZona(id){
+  const z=ZONAS.find(x=>x.id===id); if(!z) return;
+  let r=RUTAS.find(x=>x.territorio_id===id&&x.estado==='en_curso')||RUTAS.find(x=>x.territorio_id===id&&x.estado==='por_hacer'&&(!x.fecha||x.fecha<=hoyKey()));
+  if(!r){
+    try{const q=await fetch(SB+'/rest/v1/nc_barrido_ruta',{method:'POST',headers:{...HJ,Prefer:'return=representation'},body:JSON.stringify({empresa:S.emp,territorio_id:z.id,localidad:z.nombre,ciudad:z.ciudad||null,fecha:hoyKey(),formulario:formElegido(),asignado:S.usr,creado_por:S.usr})});
+      if(!q.ok) throw new Error('HTTP '+q.status); r=(await q.json())[0]; RUTAS.push(r); pintaRutas(); pintaZonas();}
+    catch(e){toast('No se pudo crear la ruta: '+e.message);return;}
+  }
+  elegir(r.id);
 }
 async function agregarZona(){
   const nom=$('z-nom').value.trim(); if(!nom){toast('Escribe el nombre de la zona');return;}
