@@ -131,7 +131,7 @@ label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#37
     <label>Clave</label><input id="l-pwd" type="password" autocomplete="current-password">
     <button class="entrar" onclick="entrar()">Entrar</button>
     <div class="err" id="l-err"></div>
-    <div class="pie">SABUESO · UNA HERRAMIENTA DE CREADOR · POWERED BY NEGOCIOS CUÁNTICOS</div>
+    <div class="pie">SABUESO · UNA HERRAMIENTA DE CREADOR · POWERED BY NEGOCIOS CUÁNTICOS · v 4dic-7</div>
   </div></div>
 </div>
 
@@ -145,7 +145,7 @@ label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#37
   <div class="sec">En la calle</div>
   <div class="it" data-pg="iniciar"><i>2</i>Iniciar barrido</div>
   <div class="it" data-pg="visita"><i>3</i>Visita<span class="n" id="n-hoy"></span></div>
-  <div class="pie"><div id="b-usr"></div><div id="gps" class="bad">📍 Buscando ubicación…</div><a onclick="salir()" id="b-salir">Salir</a></div>
+  <div class="pie"><div id="b-usr"></div><div id="gps" class="bad">📍 Buscando ubicación…</div><a onclick="salir()" id="b-salir">Salir</a><div style="margin-top:8px;font-size:10.5px">Versión <b id="ver"></b></div></div>
 </aside>
 <div class="cont">
 <header><h1 id="titulo">Rutas</h1><div class="quien"><small>Datos de</small><select id="h-cli" onchange="cambiarCliente(this.value)"></select><b id="h-fijo"></b></div><div class="emp" id="h-emp"></div></header>
@@ -253,6 +253,12 @@ const FORMULARIOS={
     {id:'dir',    col:'direccion',et:'Dirección', ph:'Calle, carrera, número'},
     {id:'ciudad', col:'ciudad',   et:'Ciudad / barrio', ph:'Dónde estás'},
     {id:'notas',  col:'notas',    et:'Notas', tipo:'largo', ph:'Con quién hablaste, tamaño, observaciones…'}]},
+  prueba:{nombre:'Prospectos · Producto · Formulario corto (prueba)', para:'Formulario de PRUEBA, más corto, para comparar con el otro: tipo de negocio, cuántos pares mueve al mes y contacto.', fotos:'Las botas o la dotación que maneja', campos:[
+    {id:'nombre', col:'nombre',   et:'Nombre del negocio', ph:'Cómo se llama'},
+    {id:'tipo',                   et:'Tipo de negocio', tipo:'opciones', ops:['Almacén de dotación','Ferretería','Calzado','Seguridad industrial','Otro']},
+    {id:'pares',                  et:'¿Cuántos pares de botas mueve al mes?', tipo:'opciones', ops:['Menos de 20','20 a 50','50 a 200','Más de 200','No vende botas']},
+    {id:'tel',    col:'telefono', et:'Celular del encargado', tipo:'tel', ph:'Celular'},
+    {id:'notas',  col:'notas',    et:'Notas', tipo:'largo', ph:'Observaciones…'}]},
   general:{nombre:'Prospectos · Producto · Formulario', para:'Visita presencial de fachada y productos de prospectos, con formulario de cliente y respuestas de cliente.', fotos:'Lo que vende o está comprando', campos:[
     {id:'nombre', col:'nombre',   et:'Nombre del negocio', ph:'Cómo se llama'},
     {id:'vende',  col:'vende',    et:'¿Qué vende?', ph:'Qué productos maneja'},
@@ -267,10 +273,11 @@ const FORMULARIOS={
    Para sumar un cliente: una línea aquí y, si hace falta, su formulario arriba.
    OJO: la clave se revisa en el navegador: sirve para no confundir empresas, NO protege datos. */
 const CLIENTES={
-  gp:  {nombre:'Grupo Pérez', clave:'', formularios:['dotacion']},
+  gp:  {nombre:'Grupo Pérez', clave:'', formularios:['dotacion','prueba']},
   demo:{nombre:'Demostración (pruebas)', clave:'', formularios:['general']}
 };
 
+const VER='4dic-7';   // súbelo en cada publicación: si en pantalla sale otro, es caché (F5)
 let S=null, RUTAS=[], VIS={}, pos={lat:null,lng:null}, urls={}, interes='';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -321,7 +328,7 @@ function ir(pg){
 }
 document.querySelectorAll('.it').forEach(i=>i.onclick=()=>ir(i.dataset.pg));
 function arrancar(){
-  $('login').classList.remove('on'); document.body.classList.add('dentro');
+  $('login').classList.remove('on'); document.body.classList.add('dentro'); $('ver').textContent=VER;
   $('b-emp').textContent=cli().nombre; $('h-emp').innerHTML='👤 '+esc(S.usr)+(S.nc?' · NC':'')+($('b-salir').style.display==='none'?'':'<br><a onclick="salir()" style="color:var(--nc);font-weight:700;cursor:pointer">Salir</a>');
   $('h-cli').style.display=S.nc?'':'none'; $('h-fijo').style.display=S.nc?'none':''; $('h-fijo').textContent=cli().nombre;
   if(S.nc){$('h-cli').innerHTML=Object.entries(CLIENTES).map(([k,c])=>`<option value="${k}">${esc(c.nombre)}</option>`).join('');$('h-cli').value=S.emp;}
@@ -341,7 +348,7 @@ function pintaForms(){
     <div class="muestra">
       <div class="fotos" style="grid-template-columns:repeat(4,1fr)">${cuadro('🏪','Foto fachada')}${cuadro('📦','Foto muestra 1')}${cuadro('📦','Foto muestra 2')}${cuadro('💳','Foto tarjeta')}</div>
       <div class="ops" style="margin-top:10px"><button type="button" disabled style="flex:1 1 100%">📍 Grabar la geoposición</button></div>
-      ${f.campos.map(c=>`<label class="l" style="margin:10px 0 4px">${esc(c.et)}</label>${c.tipo==='largo'?`<textarea disabled placeholder="${esc(c.ph||'')}"></textarea>`:`<input type="text" disabled placeholder="${esc(c.ph||'')}">`}`).join('')}
+      ${f.campos.map(c=>`<label class="l" style="margin:10px 0 4px">${esc(c.et)}</label>${c.tipo==='largo'?`<textarea disabled placeholder="${esc(c.ph||'')}"></textarea>`:c.tipo==='opciones'?`<select disabled style="width:100%;padding:9px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:13px"><option>${(c.ops||[]).map(esc).join(' · ')}</option></select>`:`<input type="text" disabled placeholder="${esc(c.ph||'')}">`}`).join('')}
       <label class="l" style="margin:10px 0 4px">¿Le interesó?</label><div class="ops"><button type="button" disabled>🔥 Interesado</button><button type="button" disabled>❌ No interesa</button><button type="button" disabled>⏳ Sin decisor</button></div>
     </div>
     <button class="btn" style="margin-top:14px;width:100%" onclick="usarForm('${k}')">${uso?'Seguir con este formulario → ir a Rutas':'Usar este formulario → ir a Rutas'}</button></details>`;}).join('');
