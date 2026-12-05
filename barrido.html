@@ -50,7 +50,9 @@ aside .logo b{display:block;font-size:14px;letter-spacing:.05em}aside .logo smal
 aside .pie{margin-top:12px;border-top:1px solid var(--line);padding:10px;font-size:12px;color:var(--muted)}aside .pie a{color:var(--nc);font-weight:700;cursor:pointer}
 #gps{font-size:11.5px;color:var(--ok);margin:3px 0}#gps.bad{color:var(--bad)}
 .cont header{display:flex;align-items:center;gap:12px;padding:14px 22px;background:#fff;border-bottom:3px solid var(--gold)}.cont header h1{font-size:19px;margin:0;font-weight:800}
-.cont header .emp{margin-left:auto;font-size:12.5px;color:var(--muted);text-align:right}
+.cont header .emp{font-size:12.5px;color:var(--muted);text-align:right}
+.quien{margin-left:auto;display:flex;align-items:center;gap:8px}.quien small{font-size:12px;color:var(--muted)}
+.quien select,.quien b{padding:7px 12px;border-radius:9px;border:2px solid var(--gold);background:var(--side);color:#fff;font-family:inherit;font-weight:800;font-size:13.5px}.quien b{display:inline-block}
 .pg{display:none}.pg.on{display:block}
 .cuerpo{max-width:720px;padding:18px 22px 110px}
 
@@ -108,7 +110,7 @@ label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#37
   aside{position:sticky;top:0;z-index:6;height:auto;display:flex;gap:6px;align-items:center;overflow-x:auto;padding:8px;border-right:0;border-bottom:1px solid var(--line)}
   aside .logo div,.sec,aside .pie{display:none}aside .logo{padding:0 4px 0 0}aside .logo img{width:38px;height:38px}
   .it{flex:none;padding:8px 11px;border:1px solid var(--line);white-space:nowrap;font-size:13px}.it.on{box-shadow:none;border-color:var(--gold)}
-  .cont header{padding:10px 14px}.cont header h1{font-size:16px}.cuerpo{padding:14px 12px 110px}.fila{grid-template-columns:1fr}
+  .cont header{padding:10px 14px;flex-wrap:wrap}.cont header h1{font-size:16px}.quien small{display:none}.quien select,.quien b{padding:6px 9px;font-size:12.5px}.cuerpo{padding:14px 12px 110px}.fila{grid-template-columns:1fr}
   #save{left:0;max-width:none}
 }
 </style></head><body>
@@ -146,7 +148,7 @@ label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#37
   <div class="pie"><div id="b-usr"></div><div id="gps" class="bad">📍 Buscando ubicación…</div><a onclick="salir()" id="b-salir">Salir</a></div>
 </aside>
 <div class="cont">
-<header><h1 id="titulo">Rutas</h1><div class="emp" id="h-emp"></div></header>
+<header><h1 id="titulo">Rutas</h1><div class="quien"><small>Datos de</small><select id="h-cli" onchange="cambiarCliente(this.value)"></select><b id="h-fijo"></b></div><div class="emp" id="h-emp"></div></header>
 
 <!-- 0 · FORMULARIOS -->
 <section class="pg" id="pg-form"><div class="cuerpo">
@@ -279,7 +281,7 @@ async function leer(q){const r=await fetch(SB+'/rest/v1/'+q,{headers:H});if(!r.o
 async function escribir(q,metodo,cuerpo){const r=await fetch(SB+'/rest/v1/'+q,{method:metodo,headers:{...HJ,Prefer:'return=minimal'},body:JSON.stringify(cuerpo)});if(!r.ok)throw new Error('HTTP '+r.status);}
 
 /* ---------- Ingresar ---------- */
-$('l-emp').innerHTML='<option value="">Escoge la empresa…</option>'+Object.entries(CLIENTES).map(([k,c])=>`<option value="${k}">${c.nombre}</option>`).join('');
+$('l-emp').innerHTML='<option value="">Escoge la empresa…</option>'+Object.entries(CLIENTES).map(([k,c])=>`<option value="${k}">${c.nombre}</option>`).join('')+'<option value="nc">Negocios Cuánticos (todos los clientes)</option>';
 async function kpis(){
   const n=async q=>{try{const r=await fetch(SB+'/rest/v1/'+q,{method:'HEAD',headers:{...H,Prefer:'count=exact'}});return +(r.headers.get('content-range')||'/0').split('/')[1]||0;}catch(e){return 0;}};
   const f=x=>x.toLocaleString('es-CO');
@@ -287,12 +289,21 @@ async function kpis(){
   $('k-int').textContent=f(await n('nc_barrido_presencial?select=id&interesado=eq.si'));
   $('k-zon').textContent=f(await n('nc_barrido_zona?select=id'));
 }
-function entrar(){
+/* Negocios Cuánticos entra con la clave maestra, que se revisa EN LA BASE (sabueso_clave_nc): no está escrita aquí.
+   Con ella puede cambiar de cliente en el recuadro de arriba. Un cliente solo ve lo suyo. */
+async function entrar(){
   const emp=$('l-emp').value, usr=$('l-usr').value.trim(), ced=$('l-ced').value.replace(/\D/g,''), pwd=$('l-pwd').value, e=$('l-err');
   if(!emp){e.textContent='Escoge la empresa.';return;} if(!usr){e.textContent='Escribe tu usuario.';return;} if(!ced){e.textContent='Escribe tu cédula.';return;}
+  if(emp==='nc'){
+    e.textContent='Revisando la clave…';
+    let ok=false; try{const r=await fetch(SB+'/rest/v1/rpc/sabueso_clave_nc',{method:'POST',headers:HJ,body:JSON.stringify({p_clave:pwd})});ok=(await r.json())===true;}catch(x){}
+    if(!ok){e.textContent='La clave de Negocios Cuánticos no es correcta.';return;}
+    e.textContent=''; S={emp:Object.keys(CLIENTES)[0],usr,ced,nc:true}; localStorage.setItem('sabueso_sesion',JSON.stringify(S)); arrancar(); return;
+  }
   const c=CLIENTES[emp]; if(c&&c.clave&&pwd!==c.clave){e.textContent='La clave no es correcta.';return;}
   e.textContent=''; S={emp,usr,ced}; localStorage.setItem('sabueso_sesion',JSON.stringify(S)); arrancar();
 }
+function cambiarCliente(k){if(!S||!S.nc||!CLIENTES[k])return;S.emp=k;localStorage.setItem('sabueso_sesion',JSON.stringify(S));$('campos').dataset.f='';arrancar();}
 function salir(){localStorage.removeItem('sabueso_sesion');S=null;$('l-pwd').value='';document.body.classList.remove('dentro');$('login').classList.add('on');$('save').style.display='none';kpis();}
 document.querySelectorAll('#login input').forEach(i=>i.addEventListener('keydown',ev=>{if(ev.key==='Enter')entrar();}));
 
@@ -308,7 +319,9 @@ function ir(pg){
 document.querySelectorAll('.it').forEach(i=>i.onclick=()=>ir(i.dataset.pg));
 function arrancar(){
   $('login').classList.remove('on'); document.body.classList.add('dentro');
-  $('b-emp').textContent=cli().nombre; $('h-emp').innerHTML=esc(cli().nombre)+'<br>👤 '+esc(S.usr)+($('b-salir').style.display==='none'?'':' · <a onclick="salir()" style="color:var(--nc);font-weight:700;cursor:pointer">Salir</a>'); $('b-usr').textContent='👤 '+S.usr;
+  $('b-emp').textContent=cli().nombre; $('h-emp').innerHTML='👤 '+esc(S.usr)+(S.nc?' · NC':'')+($('b-salir').style.display==='none'?'':'<br><a onclick="salir()" style="color:var(--nc);font-weight:700;cursor:pointer">Salir</a>');
+  $('h-cli').style.display=S.nc?'':'none'; $('h-fijo').style.display=S.nc?'none':''; $('h-fijo').textContent=cli().nombre;
+  if(S.nc){$('h-cli').innerHTML=Object.entries(CLIENTES).map(([k,c])=>`<option value="${k}">${esc(c.nombre)}</option>`).join('');$('h-cli').value=S.emp;}
   $('r-form').innerHTML=formsEmp().map(k=>`<option value="${k}">${esc(FORMULARIOS[k].nombre)}</option>`).join('');
   $('n-form').textContent=formsEmp().length; $('r-form').value=formElegido(); pintaForms(); try{gps();}catch(e){}
   const pg=new URLSearchParams(location.search).get('pg');   // ?pg=form|rutas|iniciar|visita abre directo esa página
