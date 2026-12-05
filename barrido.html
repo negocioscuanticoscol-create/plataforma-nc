@@ -69,6 +69,8 @@ label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#37
 .fdet>summary{cursor:pointer;list-style:none;position:relative;padding-right:26px;font-size:15px}.fdet>summary::-webkit-details-marker{display:none}.fdet>summary::after{content:'▸';position:absolute;right:2px;top:0;color:var(--muted)}.fdet[open]>summary::after{content:'▾'}
 .zmapa{height:260px;border-radius:12px;border:1px solid var(--line);margin:10px 0;background:#eef2f7;z-index:0}
 .zdet{border-top:1px solid #f3f4f6;padding:10px 0}.zdet:first-child{border-top:0}.zdet>summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:center;font-size:14.5px}.zdet>summary::-webkit-details-marker{display:none}.zdet>summary::before{content:'▸';color:var(--muted)}.zdet[open]>summary::before{content:'▾'}
+.muestra{border:1px dashed #cbd5e1;border-radius:12px;padding:12px;background:#fafafa}.muestra input,.muestra textarea{background:#fff!important;font-size:13px!important;padding:9px!important}.muestra textarea{min-height:44px}.muestra .ops button{padding:9px 6px;font-size:12.5px;opacity:.8}
+.pto{display:flex;gap:8px;padding:6px 0;border-top:1px solid #f3f4f6;font-size:13px}.pto:first-child{border-top:0}.pto span{color:var(--muted);margin-left:auto;font-size:12px;text-align:right}
 .campo{display:flex;gap:8px;padding:7px 0;border-top:1px solid #f3f4f6;font-size:13.5px}.campo span{color:var(--muted);margin-left:auto;font-size:12px;text-align:right}
 .activa{background:var(--side);color:#fff;border-radius:12px;padding:12px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center}.activa b{color:var(--gold)}.activa small{display:block;color:#cbd5e1}
 .fotos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -148,7 +150,7 @@ label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#37
 
 <!-- 0 · FORMULARIOS -->
 <section class="pg" id="pg-form"><div class="cuerpo">
-  <div class="box"><h3>Formularios de la empresa</h3><p class="nota" style="margin:0">Una empresa puede tener varios formularios. Cada ruta se inscribe con uno, y ese es el que aparece al visitar. Toca un formulario para ver cómo está construido. Las fotos (fachada, 2 de producto y tarjeta) son las mismas en todos.</p></div>
+  <div class="box"><h3>Formularios de la empresa</h3><p class="nota" style="margin:0">Una empresa puede tener varios formularios. Toca un formulario para ver una muestra de cómo queda: las fotos (fachada, muestra 1, muestra 2 y tarjeta) y las preguntas. Si es el que quieres, escógelo y sigue a Rutas.</p></div>
   <div id="form-lista"></div>
   <div class="box"><p class="nota" style="margin:0">Por ahora los formularios los deja listos Negocios Cuánticos. Si necesitas uno nuevo o cambiar una pregunta, pídelo y queda aquí.</p></div>
 </div></section>
@@ -201,8 +203,8 @@ label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#37
       <div class="fotos"><div class="foto big" onclick="pick('fachada')"><div class="ico">🏪</div><div class="txt">Tomar foto de la fachada</div><span class="chk">✓</span><span class="up" style="display:none"></span><input type="file" accept="image/*" capture="environment" id="in_fachada" onchange="cap('fachada',this)"></div></div>
       <label class="l">2️⃣ <span id="v-prod">Lo que vende o está comprando</span> <span class="op">(2 fotos)</span></label>
       <div class="fotos">
-        <div class="foto" onclick="pick('comp1')"><div class="ico">📦</div><div class="txt">Producto 1</div><span class="chk">✓</span><span class="up" style="display:none"></span><input type="file" accept="image/*" capture="environment" id="in_comp1" onchange="cap('comp1',this)"></div>
-        <div class="foto" onclick="pick('comp2')"><div class="ico">📦</div><div class="txt">Producto 2</div><span class="chk">✓</span><span class="up" style="display:none"></span><input type="file" accept="image/*" capture="environment" id="in_comp2" onchange="cap('comp2',this)"></div>
+        <div class="foto" onclick="pick('comp1')"><div class="ico">📦</div><div class="txt">Muestra 1</div><span class="chk">✓</span><span class="up" style="display:none"></span><input type="file" accept="image/*" capture="environment" id="in_comp1" onchange="cap('comp1',this)"></div>
+        <div class="foto" onclick="pick('comp2')"><div class="ico">📦</div><div class="txt">Muestra 2</div><span class="chk">✓</span><span class="up" style="display:none"></span><input type="file" accept="image/*" capture="environment" id="in_comp2" onchange="cap('comp2',this)"></div>
       </div>
       <label class="l">3️⃣ Tarjeta del negocio</label>
       <div class="fotos"><div class="foto big" onclick="pick('tarjeta')"><div class="ico">💳</div><div class="txt">Tomar foto de la tarjeta</div><span class="chk">✓</span><span class="up" style="display:none"></span><input type="file" accept="image/*" capture="environment" id="in_tarjeta" onchange="cap('tarjeta',this)"></div></div>
@@ -308,23 +310,31 @@ function arrancar(){
   $('login').classList.remove('on'); document.body.classList.add('dentro');
   $('b-emp').textContent=cli().nombre; $('h-emp').innerHTML=esc(cli().nombre)+'<br>👤 '+esc(S.usr)+($('b-salir').style.display==='none'?'':' · <a onclick="salir()" style="color:var(--nc);font-weight:700;cursor:pointer">Salir</a>'); $('b-usr').textContent='👤 '+S.usr;
   $('r-form').innerHTML=formsEmp().map(k=>`<option value="${k}">${esc(FORMULARIOS[k].nombre)}</option>`).join('');
-  $('n-form').textContent=formsEmp().length; pintaForms(); try{gps();}catch(e){}
+  $('n-form').textContent=formsEmp().length; $('r-form').value=formElegido(); pintaForms(); try{gps();}catch(e){}
   const pg=new URLSearchParams(location.search).get('pg');   // ?pg=form|rutas|iniciar|visita abre directo esa página
   cargarRutas().then(()=>ir(TIT[pg]?pg:activa()?'visita':'rutas'));
 }
 
 /* ---------- 0 · Formularios ---------- */
+function formElegido(){const k=localStorage.getItem('sabueso_form_'+S.emp);return formsEmp().includes(k)?k:formsEmp()[0];}
+function usarForm(k){localStorage.setItem('sabueso_form_'+S.emp,k);$('r-form').value=k;pintaForms();toast('✅ Formulario escogido: ahora inscribe la ruta');ir('rutas');}
 function pintaForms(){
-  $('form-lista').innerHTML=formsEmp().map(k=>{const f=FORMULARIOS[k];return `<details class="box fdet"><summary><b>📋 ${esc(f.nombre)}</b><span class="nota" style="display:block;margin:3px 0 0">${esc(f.para)}</span></summary>
-    <div class="campo" style="margin-top:10px"><b>📷 Fotos</b><span>fachada · 2 de «${esc(f.fotos)}» · tarjeta</span></div>
-    ${f.campos.map(c=>`<div class="campo">${esc(c.et)}<span>${c.tipo==='tel'?'teléfono':c.tipo==='largo'?'texto largo':c.tipo==='opciones'?'opciones':'texto'}</span></div>`).join('')}
-    <div class="campo">¿Le interesó?<span>interesado · no interesa · sin decisor</span></div></details>`;}).join('');
+  const cuadro=(ico,t)=>`<div class="foto" style="height:84px;cursor:default"><div class="ico" style="font-size:22px">${ico}</div><div class="txt">${t}</div></div>`;
+  $('form-lista').innerHTML=formsEmp().map(k=>{const f=FORMULARIOS[k],uso=formElegido()===k;return `<details class="box fdet"><summary><b>📋 ${esc(f.nombre)}</b>${uso?' <span class="chip c-he">En uso</span>':''}<span class="nota" style="display:block;margin:3px 0 0">${esc(f.para)}</span></summary>
+    <div class="nota" style="margin:12px 0 6px"><b>Así se ve en la calle</b> (muestra):</div>
+    <div class="muestra">
+      <div class="fotos" style="grid-template-columns:repeat(4,1fr)">${cuadro('🏪','Foto fachada')}${cuadro('📦','Foto muestra 1')}${cuadro('📦','Foto muestra 2')}${cuadro('💳','Foto tarjeta')}</div>
+      ${f.campos.map(c=>`<label class="l" style="margin:10px 0 4px">${esc(c.et)}</label>${c.tipo==='largo'?`<textarea disabled placeholder="${esc(c.ph||'')}"></textarea>`:`<input type="text" disabled placeholder="${esc(c.ph||'')}">`}`).join('')}
+      <label class="l" style="margin:10px 0 4px">¿Le interesó?</label><div class="ops"><button type="button" disabled>🔥 Interesado</button><button type="button" disabled>❌ No interesa</button><button type="button" disabled>⏳ Sin decisor</button></div>
+    </div>
+    <button class="btn" style="margin-top:14px;width:100%" onclick="usarForm('${k}')">${uso?'Seguir con este formulario → ir a Rutas':'Usar este formulario → ir a Rutas'}</button></details>`;}).join('');
 }
 
 /* ---------- 1 · Zonas de trabajo ----------
    Tabla nc_barrido_territorio: nombre, qué comprende, punto central y radio. El mapa es de OpenStreetMap (Leaflet), se carga
    solo cuando se abre una zona. */
-let ZONAS=[], MAPAS={};
+let ZONAS=[], MAPAS={}, PUNTOS={};
+const MIN_ZONA=10;   // José (4 dic 2026): para considerar una zona debe tener más de 10 establecimientos cercanos
 function punto(txt){   // «4.66, -74.08» o un enlace de Google Maps (…@4.66,-74.08… o …q=4.66,-74.08…)
   const m=String(txt||'').match(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/); return m?{lat:+m[1],lng:+m[2]}:null;
 }
@@ -339,18 +349,21 @@ async function mapaZona(id){
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);
   const c=L.circle([z.lat,z.lng],{radius:z.radio_m||500,color:'#c9a45a',fillColor:'#c9a45a',fillOpacity:.18,weight:2}).addTo(m); L.marker([z.lat,z.lng]).addTo(m);
   m.fitBounds(c.getBounds(),{padding:[14,14]});
+  (PUNTOS[id]||[]).forEach(q=>{if(q.lat!=null)L.circleMarker([q.lat,q.lng],{radius:6,color:'#141c33',weight:1,fillColor:'#141c33',fillOpacity:.85}).addTo(m).bindPopup('<b>'+esc(q.nombre)+'</b><br>'+esc(q.direccion||''));});
   RUTAS.filter(r=>r.territorio_id===id&&r.inicio_lat!=null).forEach(r=>L.circleMarker([r.inicio_lat,r.inicio_lng],{radius:6,color:'#1d4ed8'}).addTo(m).bindPopup(esc(r.localidad)));
 }
 function pintaZonas(){
   const n=id=>RUTAS.filter(r=>r.territorio_id===id);
-  $('z-lista').innerHTML=ZONAS.map(z=>{const R=n(z.id),h=R.filter(r=>r.estado==='hecha').length;
-    return `<details class="zdet" ontoggle="if(this.open)mapaZona('${z.id}')"><summary><b>📍 ${esc(z.nombre)}</b>${z.ciudad?' · '+esc(z.ciudad):''}<span class="nota" style="margin:0 0 0 auto">${R.length?R.length+' ruta'+(R.length==1?'':'s')+' · '+h+' hecha'+(h==1?'':'s'):'sin rutas'}</span></summary>
+  $('z-lista').innerHTML=ZONAS.map(z=>{const R=n(z.id),h=R.filter(r=>r.estado==='hecha').length,P=PUNTOS[z.id]||[],lista=P.length>MIN_ZONA;
+    return `<details class="zdet" ontoggle="if(this.open)mapaZona('${z.id}')"><summary><b>📍 ${esc(z.nombre)}</b>${z.ciudad?' · '+esc(z.ciudad):''} <span class="chip ${lista?'c-he':'c-ph'}">${P.length} negocio${P.length==1?'':'s'}</span><span class="nota" style="margin:0 0 0 auto">${R.length?R.length+' ruta'+(R.length==1?'':'s')+' · '+h+' hecha'+(h==1?'':'s'):'sin rutas'}</span></summary>
       <p style="margin:10px 0 0;line-height:1.5">${esc(z.descripcion||'Sin descripción.')}</p>
-      ${z.lat!=null?`<div class="zmapa" id="zm-${z.id}"></div><div class="nota">El círculo dorado es lo que abarca la zona (${z.radio_m>=1000?(z.radio_m/1000)+' km':z.radio_m+' m'} a la redonda). Los puntos azules son donde arrancó cada barrido.</div>`
+      ${lista?'':`<div class="nota" style="margin:8px 0 0;color:#b45309">En estudio: una zona se trabaja cuando tiene más de ${MIN_ZONA} establecimientos cercanos. ${P.length?'Aquí hay '+P.length+' identificados hasta ahora.':'Todavía no hay establecimientos identificados.'}</div>`}
+      ${z.lat!=null?`<div class="zmapa" id="zm-${z.id}"></div><div class="nota">Círculo dorado: lo que abarca la zona (${z.radio_m>=1000?(z.radio_m/1000)+' km':z.radio_m+' m'} a la redonda). Puntos oscuros: establecimientos. Puntos azules: donde arrancó cada barrido.</div>`
         :`<div class="nota" style="margin:10px 0 6px;color:#b45309">Esta zona todavía no tiene punto en el mapa. Márcalo:</div><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="zp-${z.id}" placeholder="Enlace de Google Maps o «4.6601, -74.0872»" style="flex:1;min-width:180px"><button class="btn ghost" onclick="miPunto('zp-${z.id}')">📍 Estoy aquí</button><button class="btn" onclick="marcarZona('${z.id}')">Guardar punto</button></div>`}
+      ${P.length?`<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;font-size:13.5px">Ver los ${P.length} establecimientos de la zona</summary><div style="max-height:280px;overflow:auto;margin-top:6px">${P.map(q=>`<div class="pto">${esc(q.nombre)}<span>${esc(q.direccion||'')}</span></div>`).join('')}</div></details>`:''}
       <button class="btn" style="margin-top:10px" onclick="$('r-zona').value='${z.id}';$('r-zona').scrollIntoView({behavior:'smooth',block:'center'})">Inscribir una ruta en esta zona</button></details>`;}).join('')||'<div class="nota">Todavía no hay zonas. Agrega la primera aquí abajo.</div>';
   const sel=$('r-zona'), ant=sel.value;
-  sel.innerHTML=ZONAS.length?ZONAS.map(z=>`<option value="${z.id}">${esc(z.nombre)}${z.ciudad?' · '+esc(z.ciudad):''}</option>`).join(''):'<option value="">Primero agrega una zona</option>';
+  sel.innerHTML=ZONAS.length?ZONAS.map(z=>`<option value="${z.id}">${esc(z.nombre)}${z.ciudad?' · '+esc(z.ciudad):''} (${(PUNTOS[z.id]||[]).length} negocios)</option>`).join(''):'<option value="">Primero agrega una zona</option>';
   if(ant&&ZONAS.some(z=>z.id===ant))sel.value=ant;
 }
 async function agregarZona(){
@@ -371,6 +384,8 @@ async function marcarZona(id){
 async function cargarRutas(){
   try{
     ZONAS=await leer(`nc_barrido_territorio?empresa=eq.${S.emp}&select=*&order=creado_en.asc`);
+    PUNTOS={}; (await leer(`nc_barrido_punto?empresa=eq.${S.emp}&select=territorio_id,nombre,direccion,lat,lng&order=nombre.asc&limit=1000`)).forEach(q=>(PUNTOS[q.territorio_id]||(PUNTOS[q.territorio_id]=[])).push(q));
+    ZONAS.sort((a,b)=>(PUNTOS[b.id]||[]).length-(PUNTOS[a.id]||[]).length);
     RUTAS=await leer(`nc_barrido_ruta?empresa=eq.${S.emp}&select=*&order=fecha.asc.nullslast,creado_en.asc`);
     const v=await leer(`nc_barrido_presencial?empresa=eq.${S.emp}&ruta_id=not.is.null&select=ruta_id,interesado`);
     VIS={}; v.forEach(x=>{const o=VIS[x.ruta_id]||(VIS[x.ruta_id]={n:0,si:0});o.n++;if(x.interesado==='si')o.si++;});
