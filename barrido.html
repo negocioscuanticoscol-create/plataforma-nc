@@ -131,7 +131,7 @@ label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#37
     <label>Clave</label><input id="l-pwd" type="password" autocomplete="current-password">
     <button class="entrar" onclick="entrar()">Entrar</button>
     <div class="err" id="l-err"></div>
-    <div class="pie">SABUESO · UNA HERRAMIENTA DE CREADOR · POWERED BY NEGOCIOS CUÁNTICOS · v 4dic-9</div>
+    <div class="pie">SABUESO · UNA HERRAMIENTA DE CREADOR · POWERED BY NEGOCIOS CUÁNTICOS · v 4dic-10</div>
   </div></div>
 </div>
 
@@ -159,7 +159,7 @@ label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#37
 
 <!-- 1 · RUTAS -->
 <section class="pg" id="pg-rutas"><div class="cuerpo">
-  <div class="box"><h3>Zonas de trabajo</h3><p class="nota">Toca la zona que vas a trabajar: sale qué comprende, el mapa con sus establecimientos y el botón para iniciar el barrido con el formulario escogido (<b id="z-form"></b>).</p>
+  <div class="box"><h3>Zonas de trabajo</h3><p class="nota">Toca la zona que vas a trabajar: sale el detalle, el mapa, cuántos prospectos tiene y el botón para iniciar el barrido con el formulario escogido (<b id="z-form"></b>).</p>
     <div id="z-lista"></div>
     <details class="zdet"><summary><b>＋ Agregar una zona</b></summary>
       <label class="l">Nombre de la zona</label><input type="text" id="z-nom" placeholder="Ej: Zona Av 68">
@@ -277,7 +277,7 @@ const CLIENTES={
   demo:{nombre:'Demostración (pruebas)', clave:'', formularios:['general']}
 };
 
-const VER='4dic-9';   // súbelo en cada publicación: si en pantalla sale otro, es caché (F5)
+const VER='4dic-10';   // súbelo en cada publicación: si en pantalla sale otro, es caché (F5)
 let S=null, RUTAS=[], VIS={}, pos={lat:null,lng:null}, urls={}, interes='';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -425,12 +425,13 @@ function esquemaZona(z,P){
 function pintaZonas(){
   const n=id=>RUTAS.filter(r=>r.territorio_id===id);
   $('z-lista').innerHTML=ZONAS.map(z=>{const R=n(z.id),h=R.filter(r=>r.estado==='hecha').length,P=PUNTOS[z.id]||[],lista=P.length>MIN_ZONA;
-    return `<details class="zdet" ontoggle="if(this.open)mapaZona('${z.id}')"><summary><b>📍 ${esc(z.nombre)}</b>${z.ciudad?' · '+esc(z.ciudad):''} <span class="chip ${lista?'c-he':'c-ph'}">${P.length} negocio${P.length==1?'':'s'}</span><span class="nota" style="margin:0 0 0 auto">${R.length?R.length+' ruta'+(R.length==1?'':'s')+' · '+h+' hecha'+(h==1?'':'s'):'sin rutas'}</span></summary>
+    return `<details class="zdet" ontoggle="if(this.open)mapaZona('${z.id}')"><summary><b>📍 ${esc(z.nombre)}</b></summary>
       <p style="margin:10px 0 0;line-height:1.5">${esc(z.descripcion||'Sin descripción.')}</p>
+      <div style="margin:8px 0 0"><span class="chip ${lista?'c-he':'c-ph'}">${P.length} prospecto${P.length==1?'':'s'} en la zona</span> <span class="nota" style="margin:0">${z.ciudad?esc(z.ciudad)+' · ':''}${R.length?R.length+' ruta'+(R.length==1?'':'s')+' · '+h+' hecha'+(h==1?'':'s'):'sin rutas todavía'}</span></div>
       ${lista?'':`<div class="nota" style="margin:8px 0 0;color:#b45309">En estudio: una zona se trabaja cuando tiene más de ${MIN_ZONA} establecimientos cercanos. ${P.length?'Aquí hay '+P.length+' identificados hasta ahora.':'Todavía no hay establecimientos identificados.'}</div>`}
       ${z.lat!=null?`<div class="zmapa" id="zm-${z.id}"></div><div class="nota">Círculo dorado: lo que abarca la zona (${z.radio_m>=1000?(z.radio_m/1000)+' km':z.radio_m+' m'} a la redonda). Puntos oscuros: establecimientos. Puntos azules: donde arrancó cada barrido.</div>${esquemaZona(z,P)}`
         :`<div class="nota" style="margin:10px 0 6px;color:#b45309">Esta zona todavía no tiene punto en el mapa. Márcalo:</div><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="zp-${z.id}" placeholder="Enlace de Google Maps o «4.6601, -74.0872»" style="flex:1;min-width:180px"><button class="btn ghost" onclick="miPunto('zp-${z.id}')">📍 Estoy aquí</button><button class="btn" onclick="marcarZona('${z.id}')">Guardar punto</button></div>`}
-      ${P.length?`<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;font-size:13.5px">Ver los ${P.length} establecimientos de la zona</summary><div style="max-height:280px;overflow:auto;margin-top:6px">${P.map(q=>`<div class="pto">${esc(q.nombre)}<span>${esc(q.direccion||'')}</span></div>`).join('')}</div></details>`:''}
+      ${P.length?`<details style="margin-top:8px"><summary class="btn ghost" style="cursor:pointer;display:inline-block;list-style:none">📋 Prospectos en zona (${P.length})</summary><div style="max-height:280px;overflow:auto;margin-top:6px">${P.map(q=>`<div class="pto">${esc(q.nombre)}<span>${esc(q.direccion||'')}</span></div>`).join('')}</div></details>`:''}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" onclick="iniciarEnZona('${z.id}')">▶ Iniciar barrido en esta zona</button><button class="btn ghost" onclick="$('r-zona').value='${z.id}';$('r-zona').scrollIntoView({behavior:'smooth',block:'center'})">Programar para otra fecha</button></div></details>`;}).join('')||'<div class="nota">Todavía no hay zonas. Agrega la primera aquí abajo.</div>';
   $('z-form').textContent=(FORMULARIOS[formElegido()]||{}).nombre||''; const sel=$('r-zona'), ant=sel.value;
   sel.innerHTML=ZONAS.length?ZONAS.map(z=>`<option value="${z.id}">${esc(z.nombre)}${z.ciudad?' · '+esc(z.ciudad):''} (${(PUNTOS[z.id]||[]).length} negocios)</option>`).join(''):'<option value="">Primero agrega una zona</option>';
