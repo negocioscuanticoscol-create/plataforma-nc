@@ -131,7 +131,7 @@ label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#37
     <label>Clave</label><input id="l-pwd" type="password" autocomplete="current-password">
     <button class="entrar" onclick="entrar()">Entrar</button>
     <div class="err" id="l-err"></div>
-    <div class="pie">SABUESO · UNA HERRAMIENTA DE CREADOR · POWERED BY NEGOCIOS CUÁNTICOS · v 4dic-7</div>
+    <div class="pie">SABUESO · UNA HERRAMIENTA DE CREADOR · POWERED BY NEGOCIOS CUÁNTICOS · v 4dic-9</div>
   </div></div>
 </div>
 
@@ -277,7 +277,7 @@ const CLIENTES={
   demo:{nombre:'Demostración (pruebas)', clave:'', formularios:['general']}
 };
 
-const VER='4dic-7';   // súbelo en cada publicación: si en pantalla sale otro, es caché (F5)
+const VER='4dic-9';   // súbelo en cada publicación: si en pantalla sale otro, es caché (F5)
 let S=null, RUTAS=[], VIS={}, pos={lat:null,lng:null}, urls={}, interes='';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -376,13 +376,59 @@ async function mapaZona(id){
   (PUNTOS[id]||[]).forEach(q=>{if(q.lat!=null)L.circleMarker([q.lat,q.lng],{radius:6,color:'#141c33',weight:1,fillColor:'#141c33',fillOpacity:.85}).addTo(m).bindPopup('<b>'+esc(q.nombre)+'</b><br>'+esc(q.direccion||''));});
   RUTAS.filter(r=>r.territorio_id===id&&r.inicio_lat!=null).forEach(r=>L.circleMarker([r.inicio_lat,r.inicio_lng],{radius:6,color:'#1d4ed8'}).addTo(m).bindPopup(esc(r.localidad)));
 }
+/* ESQUEMA DE LA ZONA (4 dic 2026, José): un dibujo simple de cada zona, hecho solo con sus establecimientos: la vía principal
+   (eje), las calles que la cruzan, la zona de influencia, los focos de mayor concentración y cada local con su dirección.
+   El eje sale de cómo están alineados los locales; su nombre y el de los cruces vienen de nc_barrido_territorio.eje / .cruce. */
+function esquemaZona(z,P){
+  P=(P||[]).filter(q=>q.lat!=null&&q.lng!=null); if(P.length<3||z.lat==null) return '';
+  const k=111320, c=Math.cos(z.lat*Math.PI/180), M=P.map(q=>({q,x:(q.lng-z.lng)*k*c,y:(q.lat-z.lat)*k}));
+  const mx=M.reduce((a,m)=>a+m.x,0)/M.length, my=M.reduce((a,m)=>a+m.y,0)/M.length;
+  let sxx=0,syy=0,sxy=0; M.forEach(m=>{const dx=m.x-mx,dy=m.y-my;sxx+=dx*dx;syy+=dy*dy;sxy+=dx*dy;});
+  const th=.5*Math.atan2(2*sxy,sxx-syy); let ax=Math.cos(th), ay=Math.sin(th); if(ay<0){ax=-ax;ay=-ay;}
+  M.forEach(m=>{const dx=m.x-mx,dy=m.y-my;m.v=dx*ax+dy*ay;m.u=dx*ay-dy*ax;});
+  const cerca=M.filter(m=>Math.abs(m.u)<70), med=a=>{a=a.slice().sort((p,q)=>p-q);return a[Math.floor(a.length/2)];};
+  const u0=cerca.length?med(cerca.map(m=>m.u)):0; M.forEach(m=>m.u-=u0);
+  const vmin=Math.min(...M.map(m=>m.v))-60, vmax=Math.max(...M.map(m=>m.v))+60, umin=Math.min(-120,...M.map(m=>m.u))-40, umax=Math.max(120,...M.map(m=>m.u))+40;
+  const ALTO=Math.max(380,Math.min(620,P.length*17+120)), X0=120, ANCHO_D=250, esc_v=(ALTO-90)/(vmax-vmin), esc_u=Math.min(esc_v,ANCHO_D/(umax-umin));
+  const X=u=>X0+(u-umin)*esc_u, Y=v=>50+(vmax-v)*esc_v, xe=X(0);
+  /* focos: tramos de 150 m sobre el eje con 3 o más locales */
+  const bins={}; M.filter(m=>Math.abs(m.u)<90).forEach(m=>{const b=Math.floor(m.v/150);(bins[b]=bins[b]||[]).push(m);});
+  const llenos=Object.keys(bins).map(Number).filter(b=>bins[b].length>=3).sort((a,b)=>a-b), focos=[];
+  llenos.forEach(b=>{const u=focos[focos.length-1]; if(u&&b-u.b1<=1){u.b1=b;u.n+=bins[b].length;} else focos.push({b0:b,b1:b,n:bins[b].length});});
+  focos.sort((a,b)=>b.b0-a.b0);
+  const nomFoco=i=>focos.length===1?'Foco':focos.length===2?(i?'Foco sur':'Foco norte'):'Foco '+(i+1);
+  /* cruces: el número de la dirección (#9-24) de los locales sobre el eje dice qué calle cruza ahí */
+  let cruces=[]; if(z.cruce){const g={}; M.filter(m=>Math.abs(m.u)<70).forEach(m=>{const d=String(m.q.direccion||'').replace(/^\d+,\s*/,''),t=/^(av|ak|cra|kr|carrera|avenida)/i.test(d)&&d.match(/#\s*(\d{1,3})\s*[a-z]?\s*-/i); if(t)(g[t[1]]=g[t[1]]||[]).push(m.v);});   // solo direcciones SOBRE el eje (carrera o avenida)
+    Object.keys(g).map(n=>({n:+n,v:med(g[n])})).sort((a,b)=>b.v-a.v).forEach(x=>{if(!cruces.length||Y(x.v)-Y(cruces[cruces.length-1].v)>30)cruces.push(x);});}
+  /* etiquetas a la derecha, sin montarse */
+  const MAXE=Math.floor((ALTO-70)/15), orden=M.slice().sort((a,b)=>b.v-a.v), paso=orden.length>MAXE?orden.length/MAXE:1, et=[];
+  for(let i=0;i<orden.length&&et.length<MAXE;i+=paso) et.push(orden[Math.floor(i)]);
+  let yl=0; et.forEach(m=>{m.ly=Math.max(Y(m.v),yl+15);yl=m.ly;}); const sobra=yl-(ALTO-30); if(sobra>0)et.forEach(m=>m.ly-=sobra);
+  const corto=q=>{const d=String(q.direccion||''),t=d.match(/#\s*(\d{1,3}\s*[a-z]?\s*-\s*\d{1,3})/i);let n=String(q.nombre||'').replace(/\s+s\.?\s?a\.?\s?s\.?$/i,'');if(n.length>30)n=n.slice(0,29)+'…';return esc(n)+(t?' · '+t[1].replace(/\s/g,'')+(/sur/i.test(d)?' sur':''):'');};
+  const XL=X0+ANCHO_D+40, W=XL+290;
+  return `<details style="margin-top:8px" open><summary style="cursor:pointer;font-weight:700;font-size:13.5px">Esquema de la zona</summary>
+  <div style="overflow-x:auto;margin-top:6px"><svg viewBox="0 0 ${W} ${ALTO}" style="width:100%;min-width:560px;max-width:${W}px;font-family:inherit" xmlns="http://www.w3.org/2000/svg">
+    <rect x="${X(umin)+6}" y="${Y(vmax)+6}" width="${(umax-umin)*esc_u-12}" height="${(vmax-vmin)*esc_v-12}" rx="10" fill="#fbe6e6" stroke="#d94a4a" stroke-width="1.6" stroke-dasharray="6 5"/>
+    ${focos.map((f,i)=>{const y1=Y((f.b1+1)*150),y2=Y(f.b0*150);return `<rect x="${xe-34}" y="${y1}" width="68" height="${y2-y1}" rx="4" fill="#f3b3b3" opacity=".85"/><text x="${xe-42}" y="${(y1+y2)/2+4}" text-anchor="end" font-size="12.5" font-weight="700" fill="#7a2020">${nomFoco(i)}</text>`;}).join('')}
+    <rect x="${xe-9}" y="34" width="18" height="${ALTO-64}" fill="#b9b9b9" opacity=".75"/>
+    <text x="${xe}" y="22" text-anchor="middle" font-size="13" font-weight="800" fill="#111827">${esc(z.eje||'Eje de la zona')}</text>
+    <text x="${W-8}" y="22" text-anchor="end" font-size="11.5" fill="#6b7280">${Math.abs(ax)<.35?'Norte ↑':'Arriba: '+(ax>0?'nororiente':'noroccidente')}</text>
+    ${cruces.map(x=>`<line x1="8" y1="${Y(x.v)}" x2="${X(umax)}" y2="${Y(x.v)}" stroke="#9ca3af" stroke-width="1"/><text x="8" y="${Y(x.v)-4}" font-size="11.5" fill="#374151">${esc(z.cruce.replace('{n}',x.n))}</text>`).join('')}
+    ${et.map(m=>`<line x1="${X(m.u)+5}" y1="${Y(m.v)}" x2="${XL-6}" y2="${m.ly-4}" stroke="#c9c9c9" stroke-width=".8" stroke-dasharray="3 3"/><text x="${XL}" y="${m.ly}" font-size="11.5" fill="#374151">${corto(m.q)}</text>`).join('')}
+    ${M.map(m=>`<circle cx="${X(m.u)}" cy="${Y(m.v)}" r="4.5" fill="#a52a2a" stroke="#fff" stroke-width="1"><title>${esc(m.q.nombre)} · ${esc(m.q.direccion||'')}</title></circle>`).join('')}
+    <g font-size="11.5" fill="#374151"><rect x="10" y="${ALTO-20}" width="22" height="12" rx="3" fill="#fbe6e6" stroke="#d94a4a" stroke-dasharray="4 3"/><text x="38" y="${ALTO-10}">Zona de influencia</text>
+      <rect x="160" y="${ALTO-20}" width="22" height="12" rx="3" fill="#f3b3b3"/><text x="188" y="${ALTO-10}">Mayor concentración</text>
+      <circle cx="330" cy="${ALTO-14}" r="4.5" fill="#a52a2a"/><text x="341" y="${ALTO-10}">Local</text></g>
+  </svg></div>
+  <div class="nota" style="margin:4px 0 0">Dibujo hecho con los ${P.length} establecimientos de la zona${et.length<M.length?' (con nombre los '+et.length+' más repartidos; todos están en la lista de abajo)':''}. Las distancias son proporcionales; las calles son aproximadas.</div></details>`;
+}
 function pintaZonas(){
   const n=id=>RUTAS.filter(r=>r.territorio_id===id);
   $('z-lista').innerHTML=ZONAS.map(z=>{const R=n(z.id),h=R.filter(r=>r.estado==='hecha').length,P=PUNTOS[z.id]||[],lista=P.length>MIN_ZONA;
     return `<details class="zdet" ontoggle="if(this.open)mapaZona('${z.id}')"><summary><b>📍 ${esc(z.nombre)}</b>${z.ciudad?' · '+esc(z.ciudad):''} <span class="chip ${lista?'c-he':'c-ph'}">${P.length} negocio${P.length==1?'':'s'}</span><span class="nota" style="margin:0 0 0 auto">${R.length?R.length+' ruta'+(R.length==1?'':'s')+' · '+h+' hecha'+(h==1?'':'s'):'sin rutas'}</span></summary>
       <p style="margin:10px 0 0;line-height:1.5">${esc(z.descripcion||'Sin descripción.')}</p>
       ${lista?'':`<div class="nota" style="margin:8px 0 0;color:#b45309">En estudio: una zona se trabaja cuando tiene más de ${MIN_ZONA} establecimientos cercanos. ${P.length?'Aquí hay '+P.length+' identificados hasta ahora.':'Todavía no hay establecimientos identificados.'}</div>`}
-      ${z.lat!=null?`<div class="zmapa" id="zm-${z.id}"></div><div class="nota">Círculo dorado: lo que abarca la zona (${z.radio_m>=1000?(z.radio_m/1000)+' km':z.radio_m+' m'} a la redonda). Puntos oscuros: establecimientos. Puntos azules: donde arrancó cada barrido.</div>`
+      ${z.lat!=null?`<div class="zmapa" id="zm-${z.id}"></div><div class="nota">Círculo dorado: lo que abarca la zona (${z.radio_m>=1000?(z.radio_m/1000)+' km':z.radio_m+' m'} a la redonda). Puntos oscuros: establecimientos. Puntos azules: donde arrancó cada barrido.</div>${esquemaZona(z,P)}`
         :`<div class="nota" style="margin:10px 0 6px;color:#b45309">Esta zona todavía no tiene punto en el mapa. Márcalo:</div><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="zp-${z.id}" placeholder="Enlace de Google Maps o «4.6601, -74.0872»" style="flex:1;min-width:180px"><button class="btn ghost" onclick="miPunto('zp-${z.id}')">📍 Estoy aquí</button><button class="btn" onclick="marcarZona('${z.id}')">Guardar punto</button></div>`}
       ${P.length?`<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;font-size:13.5px">Ver los ${P.length} establecimientos de la zona</summary><div style="max-height:280px;overflow:auto;margin-top:6px">${P.map(q=>`<div class="pto">${esc(q.nombre)}<span>${esc(q.direccion||'')}</span></div>`).join('')}</div></details>`:''}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" onclick="iniciarEnZona('${z.id}')">▶ Iniciar barrido en esta zona</button><button class="btn ghost" onclick="$('r-zona').value='${z.id}';$('r-zona').scrollIntoView({behavior:'smooth',block:'center'})">Programar para otra fecha</button></div></details>`;}).join('')||'<div class="nota">Todavía no hay zonas. Agrega la primera aquí abajo.</div>';
