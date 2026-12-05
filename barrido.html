@@ -132,7 +132,7 @@ label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#37
     <label>Clave</label><input id="l-pwd" type="password" autocomplete="current-password">
     <button class="entrar" onclick="entrar()">Entrar</button>
     <div class="err" id="l-err"></div>
-    <div class="pie">SABUESO · UNA HERRAMIENTA DE CREADOR · POWERED BY NEGOCIOS CUÁNTICOS · v 4dic-13</div>
+    <div class="pie">SABUESO · UNA HERRAMIENTA DE CREADOR · POWERED BY NEGOCIOS CUÁNTICOS · v 4dic-14</div>
   </div></div>
 </div>
 
@@ -196,9 +196,8 @@ label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#37
 
 <!-- 3 · VISITA -->
 <section class="pg" id="pg-visita"><div class="cuerpo">
-  <div id="v-sin" class="box" style="display:none"><h3>Primero inicia un barrido</h3><p class="nota">Para registrar visitas hay que escoger la zona y tomar la foto de arranque.</p><button class="btn" onclick="ir('iniciar')">Ir a «Iniciar barrido»</button></div>
   <div id="v-con">
-    <div class="activa"><div style="flex:1"><b id="v-ruta"></b><small id="v-form"></small></div><button class="btn ghost" onclick="terminarRuta()">Terminar ruta</button></div>
+    <div class="activa"><div style="flex:1"><b id="v-ruta"></b><select id="v-zona" onchange="pintaVisita()" style="display:none;width:100%;padding:9px;border-radius:9px;border:0;font-family:inherit;font-size:14px;font-weight:700"></select><small id="v-form"></small></div><button class="btn ghost" id="v-fin" onclick="terminarRuta()">Terminar zona</button></div>
     <div class="cnt" id="cnt"></div>
     <!-- Las fotos son las MISMAS en todos los formularios -->
     <div class="box"><h3>Fotos de la visita</h3>
@@ -278,7 +277,7 @@ const CLIENTES={
   demo:{nombre:'Demostración (pruebas)', clave:'', formularios:['general','prueba']}
 };
 
-const VER='4dic-13';   // súbelo en cada publicación: si en pantalla sale otro, es caché (F5)
+const VER='4dic-14';   // súbelo en cada publicación: si en pantalla sale otro, es caché (F5)
 let S=null, RUTAS=[], VIS={}, pos={lat:null,lng:null}, urls={}, interes='';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -325,7 +324,7 @@ function ir(pg){
   document.querySelectorAll('.it').forEach(i=>i.classList.toggle('on',i.dataset.pg===pg));
   $('titulo').textContent=TIT[pg];
   if(pg==='iniciar')pintaIniciar(true); if(pg==='visita')pintaVisita(); if(pg==='rutas')cargarRutas();
-  $('save').style.display=pg==='visita'&&activa()?'block':'none'; window.scrollTo(0,0);
+  $('save').style.display=pg==='visita'?'block':'none'; window.scrollTo(0,0);
 }
 document.querySelectorAll('.it').forEach(i=>i.onclick=()=>ir(i.dataset.pg));
 function arrancar(){
@@ -523,7 +522,7 @@ async function capZona(input){
   }catch(e){box.querySelector('.up').textContent='error, reintenta';toast('No se pudo iniciar: '+e.message);}
 }
 async function terminarRuta(){
-  const r=activa(); if(!r||!confirm('¿Terminar la ruta «'+r.localidad+'»? Queda como hecha.')) return;
+  const r=activa(); if(!r||!confirm('¿Terminar el barrido de «'+r.localidad+'»? Queda como hecho.')) return;
   try{await escribir('nc_barrido_ruta?id=eq.'+r.id,'PATCH',{estado:'hecha',fin_en:new Date().toISOString()});
     localStorage.removeItem('sabueso_ruta_'+S.emp); toast('✅ Ruta terminada'); await cargarRutas(); ir('rutas');}
   catch(e){toast('No se pudo terminar: '+e.message);}
@@ -548,26 +547,20 @@ async function cap(k,input){
 }
 
 /* ---------- 3 · Visita: el formulario de la ruta ---------- */
-function formActivo(){const r=activa();return FORMULARIOS[(r||{}).formulario]||FORMULARIOS[formsEmp()[0]]||FORMULARIOS.general;}
+function formActivo(){const r=activa();return FORMULARIOS[r?r.formulario:formElegido()]||FORMULARIOS[formsEmp()[0]]||FORMULARIOS.general;}
 function pintaVisita(){
-  const r=activa(); $('v-sin').style.display=r?'none':'block'; $('v-con').style.display=r?'block':'none'; if(!r) return;
-  const f=formActivo(); $('v-ruta').textContent='📍 '+r.localidad+(r.ciudad?' · '+r.ciudad:''); $('v-form').textContent='📋 '+f.nombre; $('v-prod').textContent=f.fotos;
-  if($('campos').dataset.f!==r.formulario){ $('campos').dataset.f=r.formulario;
+  const r=activa(), f=formActivo(), clave=r?r.formulario:formElegido(), zs=$('v-zona');
+  $('v-ruta').style.display=r?'':'none'; zs.style.display=r?'none':''; $('v-fin').style.display=r?'':'none';
+  if(r) $('v-ruta').textContent='📍 '+r.localidad+(r.ciudad?' · '+r.ciudad:'');
+  else{const ant=zs.value||$('i-ruta').value; zs.innerHTML=ZONAS.length?ZONAS.map(z=>`<option value="${z.id}">📍 ${esc(z.nombre)} · ${(PUNTOS[z.id]||[]).length} prospectos</option>`).join(''):'<option value="">Sin zona (agrega una en «Rutas»)</option>'; if(ant&&ZONAS.some(z=>z.id===ant))zs.value=ant;}
+  $('v-form').textContent='📋 '+f.nombre; $('v-prod').textContent=f.fotos;
+  if($('campos').dataset.f!==clave){ $('campos').dataset.f=clave;
     $('campos').innerHTML=f.campos.map(c=>{const lab=`<label class="l">${esc(c.et)} <span class="op">(opcional)</span></label>`;
       if(c.tipo==='largo') return lab+`<textarea id="f_${c.id}" placeholder="${esc(c.ph||'')}"></textarea>`;
       if(c.tipo==='opciones') return lab+`<select id="f_${c.id}"><option value="">—</option>${(c.ops||[]).map(o=>`<option>${esc(o)}</option>`).join('')}</select>`;
       return lab+`<input type="${c.tipo==='tel'?'tel':'text'}" ${c.tipo==='tel'?'inputmode="tel"':''} id="f_${c.id}" placeholder="${esc(c.ph||'')}">`;}).join(''); }
   contadores();
 }
-/* Geoposición de la visita (4 dic 2026, José): un botón que graba el punto donde está parado. Ese punto manda al guardar;
-   si no lo oprime, queda el último punto que tomó el celular al subir las fotos. */
-let geoVisita=null;
-function pintaGeo(){const b=$('geo-btn'),e=$('geo-est');if(!b)return;
-  if(geoVisita){b.textContent='✓ Geoposición grabada · volver a grabar';b.className='btn ghost';e.innerHTML='<b style="color:var(--ok)">Grabada:</b> '+geoVisita.lat.toFixed(5)+', '+geoVisita.lng.toFixed(5)+' · precisión de '+Math.round(geoVisita.prec)+' m · <a href="https://www.google.com/maps?q='+geoVisita.lat+','+geoVisita.lng+'" target="_blank" rel="noopener">ver en el mapa</a>';}
-  else{b.textContent='📍 Grabar la geoposición';b.className='btn';e.textContent='';}}
-function grabarGeo(){const b=$('geo-btn'),e=$('geo-est');b.disabled=true;b.textContent='Buscando la ubicación…';
-  navigator.geolocation.getCurrentPosition(p=>{geoVisita={lat:p.coords.latitude,lng:p.coords.longitude,prec:p.coords.accuracy||0};pos.lat=geoVisita.lat;pos.lng=geoVisita.lng;b.disabled=false;pintaGeo();toast('📍 Geoposición grabada');},
-    ()=>{b.disabled=false;pintaGeo();e.innerHTML='<span style="color:var(--bad)">No se pudo: activa la ubicación del celular y vuelve a oprimir.</span>';},{enableHighAccuracy:true,timeout:20000,maximumAge:0});}
 function setInt(b){interes=b.dataset.v;document.querySelectorAll('#interes button').forEach(x=>x.classList.toggle('on',x===b));}
 function cuenta(t){return +(localStorage.getItem('sabueso_'+t+'_'+S.emp+'_'+hoyKey())||0);}
 function contadores(){const r=activa(),v=r?(VIS[r.id]||{n:0,si:0}):{n:0,si:0};$('cnt').innerHTML='Hoy: <b>'+cuenta('hoy')+'</b> negocios · <b>'+cuenta('int')+'</b> interesados · en esta ruta: <b>'+v.n+'</b>';$('n-hoy').textContent=cuenta('hoy')||'';}
@@ -577,10 +570,17 @@ function limpiar(){
   document.querySelectorAll('#interes button').forEach(x=>x.classList.remove('on'));
 }
 async function guardar(){
-  const r=activa(); if(!r){toast('Primero inicia un barrido');return;}
   if(!urls.fachada){toast('Toma al menos la foto de la fachada');return;}
   if(!geoVisita&&!confirm('No grabaste la geoposición con el botón. ¿Guardar con la última ubicación que tomó el celular?')) return;
   const btn=$('save'); btn.disabled=true; btn.textContent='Guardando…';
+  let r=activa();
+  if(!r){   // sin barrido iniciado: la ruta de hoy de la zona escogida se abre sola con esta primera visita
+    const zid=$('v-zona').value; if(!zid){toast('Escoge la zona arriba');btn.disabled=false;btn.textContent='💾 Guardar visita';return;}
+    try{r=await asegurarRuta(zid);
+      if(r.estado!=='en_curso'){const ini={estado:'en_curso',inicio_en:new Date().toISOString(),inicio_lat:geoVisita?geoVisita.lat:pos.lat,inicio_lng:geoVisita?geoVisita.lng:pos.lng};await escribir('nc_barrido_ruta?id=eq.'+r.id,'PATCH',ini);Object.assign(r,ini);}
+      localStorage.setItem('sabueso_ruta_'+S.emp,r.id);}
+    catch(e){toast('No se pudo abrir la zona: '+e.message);btn.disabled=false;btn.textContent='💾 Guardar visita';return;}
+  }
   const rec={empresa:S.emp,vendedor:S.usr,lat:geoVisita?geoVisita.lat:pos.lat,lng:geoVisita?geoVisita.lng:pos.lng,interesado:interes||null,ruta_id:r.id,formulario:r.formulario,
     foto_negocio:urls.fachada||null,foto_ref1:urls.comp1||null,foto_ref2:urls.comp2||null,foto_tarjeta:urls.tarjeta||null}, extra=[];
   formActivo().campos.forEach(c=>{let v=(($('f_'+c.id)||{}).value||'').trim(); if(!v) return;
@@ -590,7 +590,7 @@ async function guardar(){
     await escribir('nc_barrido_presencial','POST',rec);
     const sube=t=>localStorage.setItem('sabueso_'+t+'_'+S.emp+'_'+hoyKey(),cuenta(t)+1);
     sube('hoy'); if(interes==='si') sube('int'); const v=VIS[r.id]||(VIS[r.id]={n:0,si:0}); v.n++; if(interes==='si')v.si++;
-    contadores(); toast('✅ Visita guardada'); limpiar(); window.scrollTo(0,0); try{gps();}catch(e){}
+    contadores(); toast('✅ Visita guardada · lista la siguiente'); limpiar(); pintaVisita(); pintaRutas(); window.scrollTo(0,0); try{gps();}catch(e){}
   }catch(e){toast('No guardó: '+e.message);}
   btn.disabled=false; btn.textContent='💾 Guardar visita';
 }
