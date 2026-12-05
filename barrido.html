@@ -132,7 +132,7 @@ label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#37
     <label>Clave</label><input id="l-pwd" type="password" autocomplete="current-password">
     <button class="entrar" onclick="entrar()">Entrar</button>
     <div class="err" id="l-err"></div>
-    <div class="pie">SABUESO · UNA HERRAMIENTA DE CREADOR · POWERED BY NEGOCIOS CUÁNTICOS · v 4dic-11</div>
+    <div class="pie">SABUESO · UNA HERRAMIENTA DE CREADOR · POWERED BY NEGOCIOS CUÁNTICOS · v 4dic-12</div>
   </div></div>
 </div>
 
@@ -171,16 +171,16 @@ label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#37
       <button class="btn" style="margin-top:12px;width:100%" onclick="agregarZona()">Guardar zona</button>
     </details>
   </div>
-  <div class="box"><h3>Programar una ruta para otra fecha</h3><p class="nota">Para dejar agendada una salida a una zona: fecha, formulario y quién la hace.</p>
+  <div class="box" style="display:none"><h3>Programar una ruta para otra fecha</h3><p class="nota">Para dejar agendada una salida a una zona: fecha, formulario y quién la hace.</p>
     <label class="l">Zona</label><select id="r-zona"></select>
     <label class="l">Tramo o detalle <span class="op">(opcional)</span></label><input type="text" id="r-loc" placeholder="Ej: costado occidental, de la calle 68 a la 72">
     <div class="fila"><div><label class="l">Ciudad</label><input type="text" id="r-ciu" placeholder="Bogotá"></div><div><label class="l">Fecha programada</label><input type="date" id="r-fec"></div></div>
     <div class="fila"><div><label class="l">Formulario</label><select id="r-form"></select></div><div><label class="l">Quién la hace <span class="op">(opcional)</span></label><input type="text" id="r-asig" placeholder="Nombre"></div></div>
     <button class="btn" style="margin-top:14px;width:100%" onclick="inscribir()">Inscribir ruta</button>
   </div>
-  <div class="box"><h3>Por hacer</h3><div id="l-ph"></div></div>
-  <div class="box"><h3>En curso</h3><div id="l-ec"></div></div>
-  <div class="box"><h3>Hechas</h3><div id="l-he"></div></div>
+  <div class="box" id="b-ph"><h3>Por hacer</h3><div id="l-ph"></div></div>
+  <div class="box" id="b-ec"><h3>Barridos en curso</h3><div id="l-ec"></div></div>
+  <div class="box" id="b-he"><h3>Barridos hechos</h3><div id="l-he"></div></div>
 </div></section>
 
 <!-- 2 · INICIAR BARRIDO -->
@@ -278,7 +278,7 @@ const CLIENTES={
   demo:{nombre:'Demostración (pruebas)', clave:'', formularios:['general']}
 };
 
-const VER='4dic-11';   // súbelo en cada publicación: si en pantalla sale otro, es caché (F5)
+const VER='4dic-12';   // súbelo en cada publicación: si en pantalla sale otro, es caché (F5)
 let S=null, RUTAS=[], VIS={}, pos={lat:null,lng:null}, urls={}, interes='';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -434,7 +434,7 @@ function pintaZonas(){
       ${z.lat!=null?`<div class="zmapa" id="zm-${z.id}"></div><div class="nota">Círculo dorado: lo que abarca la zona (${z.radio_m>=1000?(z.radio_m/1000)+' km':z.radio_m+' m'} a la redonda). Puntos oscuros: establecimientos. Puntos azules: donde arrancó cada barrido.</div>${esquemaZona(z,P)}`
         :`<div class="nota" style="margin:10px 0 6px;color:#b45309">Esta zona todavía no tiene punto en el mapa. Márcalo:</div><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="zp-${z.id}" placeholder="Enlace de Google Maps o «4.6601, -74.0872»" style="flex:1;min-width:180px"><button class="btn ghost" onclick="miPunto('zp-${z.id}')">📍 Estoy aquí</button><button class="btn" onclick="marcarZona('${z.id}')">Guardar punto</button></div>`}
       ${P.length?`<details style="margin-top:8px"><summary class="btn ghost" style="cursor:pointer;display:inline-block;list-style:none">📋 Prospectos en zona (${P.length})</summary><div style="max-height:280px;overflow:auto;margin-top:6px">${P.map(q=>`<div class="pto">${esc(q.nombre)}<span>${esc(q.direccion||'')}</span></div>`).join('')}</div></details>`:''}
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" onclick="iniciarEnZona('${z.id}')">▶ Iniciar barrido en esta zona</button><button class="btn ghost" onclick="$('r-zona').value='${z.id}';$('r-zona').scrollIntoView({behavior:'smooth',block:'center'})">Programar para otra fecha</button></div></details>`;}).join('')||'<div class="nota">Todavía no hay zonas. Agrega la primera aquí abajo.</div>';
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" onclick="iniciarEnZona('${z.id}')">▶ Iniciar barrido en esta zona</button></div></details>`;}).join('')||'<div class="nota">Todavía no hay zonas. Agrega la primera aquí abajo.</div>';
   $('z-form').textContent=(FORMULARIOS[formElegido()]||{}).nombre||''; const sel=$('r-zona'), ant=sel.value;
   sel.innerHTML=ZONAS.length?ZONAS.map(z=>`<option value="${z.id}">${esc(z.nombre)}${z.ciudad?' · '+esc(z.ciudad):''} (${(PUNTOS[z.id]||[]).length} negocios)</option>`).join(''):'<option value="">Primero agrega una zona</option>';
   if(ant&&ZONAS.some(z=>z.id===ant))sel.value=ant;
@@ -488,6 +488,7 @@ function pintaRutas(){
   $('l-ec').innerHTML=de('en_curso').map(filaRuta).join('')||vacio('Ninguna en curso.');
   $('l-he').innerHTML=de('hecha').reverse().map(filaRuta).join('')||vacio('Todavía no se ha terminado ninguna.');
   $('n-rutas').textContent=(de('por_hacer').length+de('en_curso').length)||'';
+  [['b-ph','por_hacer'],['b-ec','en_curso'],['b-he','hecha']].forEach(([id,e])=>$(id).style.display=de(e).length?'':'none');   // solo salen si hay algo
 }
 async function inscribir(){
   const z=ZONAS.find(x=>x.id===$('r-zona').value); if(!z){toast('Escoge la zona (o agrega una arriba)');return;}
