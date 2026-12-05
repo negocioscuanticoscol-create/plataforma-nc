@@ -211,6 +211,9 @@ label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#37
       <label class="l">3️⃣ Tarjeta del negocio</label>
       <div class="fotos"><div class="foto big" onclick="pick('tarjeta')"><div class="ico">💳</div><div class="txt">Tomar foto de la tarjeta</div><span class="chk">✓</span><span class="up" style="display:none"></span><input type="file" accept="image/*" capture="environment" id="in_tarjeta" onchange="cap('tarjeta',this)"></div></div>
     </div>
+    <div class="box"><h3>Geoposición del negocio</h3><p class="nota">Párate frente al negocio y oprime el botón: queda grabado dónde fue la visita.</p>
+      <button type="button" class="btn" id="geo-btn" style="width:100%" onclick="grabarGeo()">📍 Grabar la geoposición</button>
+      <div id="geo-est" class="nota" style="margin:8px 0 0"></div></div>
     <!-- El formulario es el de la RUTA -->
     <div class="box"><h3>Datos del negocio</h3><div id="campos"></div></div>
     <div class="box"><h3>¿Le interesó?</h3>
@@ -337,6 +340,7 @@ function pintaForms(){
     <div class="nota" style="margin:12px 0 6px"><b>Así se ve en la calle</b> (muestra):</div>
     <div class="muestra">
       <div class="fotos" style="grid-template-columns:repeat(4,1fr)">${cuadro('🏪','Foto fachada')}${cuadro('📦','Foto muestra 1')}${cuadro('📦','Foto muestra 2')}${cuadro('💳','Foto tarjeta')}</div>
+      <div class="ops" style="margin-top:10px"><button type="button" disabled style="flex:1 1 100%">📍 Grabar la geoposición</button></div>
       ${f.campos.map(c=>`<label class="l" style="margin:10px 0 4px">${esc(c.et)}</label>${c.tipo==='largo'?`<textarea disabled placeholder="${esc(c.ph||'')}"></textarea>`:`<input type="text" disabled placeholder="${esc(c.ph||'')}">`}`).join('')}
       <label class="l" style="margin:10px 0 4px">¿Le interesó?</label><div class="ops"><button type="button" disabled>🔥 Interesado</button><button type="button" disabled>❌ No interesa</button><button type="button" disabled>⏳ Sin decisor</button></div>
     </div>
@@ -488,19 +492,29 @@ function pintaVisita(){
       return lab+`<input type="${c.tipo==='tel'?'tel':'text'}" ${c.tipo==='tel'?'inputmode="tel"':''} id="f_${c.id}" placeholder="${esc(c.ph||'')}">`;}).join(''); }
   contadores();
 }
+/* Geoposición de la visita (4 dic 2026, José): un botón que graba el punto donde está parado. Ese punto manda al guardar;
+   si no lo oprime, queda el último punto que tomó el celular al subir las fotos. */
+let geoVisita=null;
+function pintaGeo(){const b=$('geo-btn'),e=$('geo-est');if(!b)return;
+  if(geoVisita){b.textContent='✓ Geoposición grabada · volver a grabar';b.className='btn ghost';e.innerHTML='<b style="color:var(--ok)">Grabada:</b> '+geoVisita.lat.toFixed(5)+', '+geoVisita.lng.toFixed(5)+' · precisión de '+Math.round(geoVisita.prec)+' m · <a href="https://www.google.com/maps?q='+geoVisita.lat+','+geoVisita.lng+'" target="_blank" rel="noopener">ver en el mapa</a>';}
+  else{b.textContent='📍 Grabar la geoposición';b.className='btn';e.textContent='';}}
+function grabarGeo(){const b=$('geo-btn'),e=$('geo-est');b.disabled=true;b.textContent='Buscando la ubicación…';
+  navigator.geolocation.getCurrentPosition(p=>{geoVisita={lat:p.coords.latitude,lng:p.coords.longitude,prec:p.coords.accuracy||0};pos.lat=geoVisita.lat;pos.lng=geoVisita.lng;b.disabled=false;pintaGeo();toast('📍 Geoposición grabada');},
+    ()=>{b.disabled=false;pintaGeo();e.innerHTML='<span style="color:var(--bad)">No se pudo: activa la ubicación del celular y vuelve a oprimir.</span>';},{enableHighAccuracy:true,timeout:20000,maximumAge:0});}
 function setInt(b){interes=b.dataset.v;document.querySelectorAll('#interes button').forEach(x=>x.classList.toggle('on',x===b));}
 function cuenta(t){return +(localStorage.getItem('sabueso_'+t+'_'+S.emp+'_'+hoyKey())||0);}
 function contadores(){const r=activa(),v=r?(VIS[r.id]||{n:0,si:0}):{n:0,si:0};$('cnt').innerHTML='Hoy: <b>'+cuenta('hoy')+'</b> negocios · <b>'+cuenta('int')+'</b> interesados · en esta ruta: <b>'+v.n+'</b>';$('n-hoy').textContent=cuenta('hoy')||'';}
 function limpiar(){
-  urls={}; interes=''; formActivo().campos.forEach(c=>{const el=$('f_'+c.id);if(el)el.value='';});
+  urls={}; interes=''; geoVisita=null; pintaGeo(); formActivo().campos.forEach(c=>{const el=$('f_'+c.id);if(el)el.value='';});
   document.querySelectorAll('#pg-visita .foto').forEach(b=>{b.classList.remove('ok');const i=b.querySelector('img');if(i)i.remove();const u=b.querySelector('.up');if(u)u.style.display='none';const n=b.querySelector('input');if(n)n.value='';});
   document.querySelectorAll('#interes button').forEach(x=>x.classList.remove('on'));
 }
 async function guardar(){
   const r=activa(); if(!r){toast('Primero inicia un barrido');return;}
   if(!urls.fachada){toast('Toma al menos la foto de la fachada');return;}
+  if(!geoVisita&&!confirm('No grabaste la geoposición con el botón. ¿Guardar con la última ubicación que tomó el celular?')) return;
   const btn=$('save'); btn.disabled=true; btn.textContent='Guardando…';
-  const rec={empresa:S.emp,vendedor:S.usr,lat:pos.lat,lng:pos.lng,interesado:interes||null,ruta_id:r.id,formulario:r.formulario,
+  const rec={empresa:S.emp,vendedor:S.usr,lat:geoVisita?geoVisita.lat:pos.lat,lng:geoVisita?geoVisita.lng:pos.lng,interesado:interes||null,ruta_id:r.id,formulario:r.formulario,
     foto_negocio:urls.fachada||null,foto_ref1:urls.comp1||null,foto_ref2:urls.comp2||null,foto_tarjeta:urls.tarjeta||null}, extra=[];
   formActivo().campos.forEach(c=>{let v=(($('f_'+c.id)||{}).value||'').trim(); if(!v) return;
     if(c.col==='telefono') v=v.replace(/[^0-9+]/g,''); if(c.col) rec[c.col]=v; else extra.push(c.et+': '+v);});
