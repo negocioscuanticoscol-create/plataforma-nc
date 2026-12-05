@@ -132,7 +132,7 @@ label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#37
     <label>Clave</label><input id="l-pwd" type="password" autocomplete="current-password">
     <button class="entrar" onclick="entrar()">Entrar</button>
     <div class="err" id="l-err"></div>
-    <div class="pie">SABUESO · UNA HERRAMIENTA DE CREADOR · POWERED BY NEGOCIOS CUÁNTICOS · v 4dic-12</div>
+    <div class="pie">SABUESO · UNA HERRAMIENTA DE CREADOR · POWERED BY NEGOCIOS CUÁNTICOS · v 4dic-13</div>
   </div></div>
 </div>
 
@@ -185,18 +185,18 @@ label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#37
 
 <!-- 2 · INICIAR BARRIDO -->
 <section class="pg" id="pg-iniciar"><div class="cuerpo">
-  <div class="box"><h3>Iniciar barrido presencial</h3><p class="nota">Escoge la ruta de hoy y toma la foto de la cuadra donde arrancas. Con la foto quedan guardadas las primeras coordenadas.</p>
-    <label class="l">Ruta</label><select id="i-ruta" onchange="pintaIniciar()"></select>
+  <div class="box"><h3>Iniciar barrido presencial</h3><p class="nota">Escoge la zona de hoy y toma la foto de la cuadra donde arrancas. Con la foto quedan guardadas las primeras coordenadas.</p>
+    <label class="l">Zona</label><select id="i-ruta" onchange="pintaIniciar()"></select>
     <div id="i-det" class="nota" style="margin:8px 0 0"></div>
     <div id="i-foto" style="margin-top:12px"><input type="text" id="zona_nombre" placeholder="Punto de arranque (opcional): esquina, referencia…">
       <div class="fotos" style="margin-top:10px"><div class="foto big" onclick="pick('zona')"><div class="ico">🧭</div><div class="txt">Tomar foto de la cuadra donde arrancas</div><span class="chk">✓</span><span class="up" style="display:none"></span><input type="file" accept="image/*" capture="environment" id="in_zona" onchange="capZona(this)"></div></div></div>
-    <button class="btn" id="i-seguir" style="margin-top:12px;width:100%;display:none" onclick="seguirRuta()">Seguir visitando esta ruta →</button>
+    <button class="btn" id="i-seguir" style="margin-top:12px;width:100%;display:none" onclick="seguirRuta()">Seguir visitando esta zona →</button>
   </div>
 </div></section>
 
 <!-- 3 · VISITA -->
 <section class="pg" id="pg-visita"><div class="cuerpo">
-  <div id="v-sin" class="box" style="display:none"><h3>Primero inicia un barrido</h3><p class="nota">Para registrar visitas hay que escoger una ruta y tomar la foto de arranque.</p><button class="btn" onclick="ir('iniciar')">Ir a «Iniciar barrido»</button></div>
+  <div id="v-sin" class="box" style="display:none"><h3>Primero inicia un barrido</h3><p class="nota">Para registrar visitas hay que escoger la zona y tomar la foto de arranque.</p><button class="btn" onclick="ir('iniciar')">Ir a «Iniciar barrido»</button></div>
   <div id="v-con">
     <div class="activa"><div style="flex:1"><b id="v-ruta"></b><small id="v-form"></small></div><button class="btn ghost" onclick="terminarRuta()">Terminar ruta</button></div>
     <div class="cnt" id="cnt"></div>
@@ -275,10 +275,10 @@ const FORMULARIOS={
    OJO: la clave se revisa en el navegador: sirve para no confundir empresas, NO protege datos. */
 const CLIENTES={
   gp:  {nombre:'Grupo Pérez', clave:'', formularios:['dotacion','prueba']},
-  demo:{nombre:'Demostración (pruebas)', clave:'', formularios:['general']}
+  demo:{nombre:'Demostración (pruebas)', clave:'', formularios:['general','prueba']}
 };
 
-const VER='4dic-12';   // súbelo en cada publicación: si en pantalla sale otro, es caché (F5)
+const VER='4dic-13';   // súbelo en cada publicación: si en pantalla sale otro, es caché (F5)
 let S=null, RUTAS=[], VIS={}, pos={lat:null,lng:null}, urls={}, interes='';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -441,16 +441,13 @@ function pintaZonas(){
 }
 /* Flujo corto (4 dic 2026, José): se escoge el formulario, se oprime la zona y se inicia el barrido. Si la zona ya tiene una ruta
    sin terminar se sigue con esa; si no, se crea la de hoy con el formulario escogido. */
-async function iniciarEnZona(id){
-  const z=ZONAS.find(x=>x.id===id); if(!z) return;
-  let r=RUTAS.find(x=>x.territorio_id===id&&x.estado==='en_curso')||RUTAS.find(x=>x.territorio_id===id&&x.estado==='por_hacer'&&(!x.fecha||x.fecha<=hoyKey()));
-  if(!r){
-    try{const q=await fetch(SB+'/rest/v1/nc_barrido_ruta',{method:'POST',headers:{...HJ,Prefer:'return=representation'},body:JSON.stringify({empresa:S.emp,territorio_id:z.id,localidad:z.nombre,ciudad:z.ciudad||null,fecha:hoyKey(),formulario:formElegido(),asignado:S.usr,creado_por:S.usr})});
-      if(!q.ok) throw new Error('HTTP '+q.status); r=(await q.json())[0]; RUTAS.push(r); pintaRutas(); pintaZonas();}
-    catch(e){toast('No se pudo crear la ruta: '+e.message);return;}
-  }
-  elegir(r.id);
+function rutaAbierta(zid){return RUTAS.find(x=>x.territorio_id===zid&&x.estado==='en_curso')||RUTAS.find(x=>x.territorio_id===zid&&x.estado==='por_hacer'&&(!x.fecha||x.fecha<=hoyKey()))||null;}
+async function asegurarRuta(zid){   // la ruta de hoy de esa zona: la que ya esté abierta o una nueva con el formulario escogido
+  let r=rutaAbierta(zid); if(r) return r; const z=ZONAS.find(x=>x.id===zid);
+  const q=await fetch(SB+'/rest/v1/nc_barrido_ruta',{method:'POST',headers:{...HJ,Prefer:'return=representation'},body:JSON.stringify({empresa:S.emp,territorio_id:z.id,localidad:z.nombre,ciudad:z.ciudad||null,fecha:hoyKey(),formulario:formElegido(),asignado:S.usr,creado_por:S.usr})});
+  if(!q.ok) throw new Error('HTTP '+q.status); r=(await q.json())[0]; RUTAS.push(r); return r;
 }
+function iniciarEnZona(id){ir('iniciar');$('i-ruta').value=id;pintaIniciar();}
 async function agregarZona(){
   const nom=$('z-nom').value.trim(); if(!nom){toast('Escribe el nombre de la zona');return;}
   const txt=$('z-pto').value.trim(), pt=punto(txt); if(txt&&!pt){toast('No entendí el punto: pega el enlace de Google Maps o «latitud, longitud»');return;}
@@ -497,21 +494,22 @@ async function inscribir(){
   try{await escribir('nc_barrido_ruta','POST',rec); ['r-loc','r-ciu','r-fec','r-asig'].forEach(i=>$(i).value=''); toast('✅ Ruta inscrita'); await cargarRutas();}
   catch(e){toast('No se inscribió: '+e.message);}
 }
-function elegir(id){ir('iniciar');$('i-ruta').value=id;pintaIniciar();}
+function elegir(id){const r=RUTAS.find(x=>x.id===id);if(r)iniciarEnZona(r.territorio_id);}
 
 /* ---------- 2 · Iniciar barrido ---------- */
 function activa(){if(!S)return null;const id=localStorage.getItem('sabueso_ruta_'+S.emp);return RUTAS.find(x=>x.id===id&&x.estado==='en_curso')||null;}
 function pintaIniciar(llenar){
-  const sel=$('i-ruta'), ant=sel.value, L=RUTAS.filter(r=>r.estado!=='hecha');
-  if(llenar||!sel.options.length) sel.innerHTML=L.length?L.map(r=>`<option value="${r.id}">${esc(r.localidad)}${r.ciudad?' · '+esc(r.ciudad):''} — ${fecha(r.fecha)}${r.estado==='en_curso'?' (en curso)':''}</option>`).join(''):'<option value="">No hay rutas: inscribe una en «Rutas»</option>';
-  if(ant&&L.some(r=>r.id===ant))sel.value=ant; else if(llenar&&activa())sel.value=activa().id;
-  const r=RUTAS.find(x=>x.id===sel.value);
-  $('i-det').innerHTML=r?`📋 Formulario: <b>${esc((FORMULARIOS[r.formulario]||{}).nombre||r.formulario)}</b>${r.asignado?' · 👤 '+esc(r.asignado):''}${r.inicio_en?' · arrancó '+new Date(r.inicio_en).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):''}`:'';
-  $('i-foto').style.display=r&&r.estado==='por_hacer'?'block':'none'; $('i-seguir').style.display=r&&r.estado==='en_curso'?'block':'none';
+  const sel=$('i-ruta'), ant=sel.value, enCurso=id=>RUTAS.find(x=>x.territorio_id===id&&x.estado==='en_curso');
+  if(llenar||!sel.options.length) sel.innerHTML=ZONAS.length?ZONAS.map(z=>`<option value="${z.id}">${esc(z.nombre)} · ${(PUNTOS[z.id]||[]).length} prospectos${enCurso(z.id)?' (en curso)':''}</option>`).join(''):'<option value="">No hay zonas: agrega una en «Rutas»</option>';
+  if(ant&&ZONAS.some(z=>z.id===ant))sel.value=ant; else if(llenar&&activa())sel.value=activa().territorio_id;
+  const z=ZONAS.find(x=>x.id===sel.value), r=z?enCurso(z.id):null;
+  $('i-det').innerHTML=z?`📋 Formulario: <b>${esc((FORMULARIOS[r?r.formulario:formElegido()]||{}).nombre||'')}</b>${r&&r.inicio_en?' · arrancó '+new Date(r.inicio_en).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):''}`:'';
+  $('i-foto').style.display=z&&!r?'block':'none'; $('i-seguir').style.display=r?'block':'none';
 }
-function seguirRuta(){localStorage.setItem('sabueso_ruta_'+S.emp,$('i-ruta').value);ir('visita');}
+function seguirRuta(){const r=RUTAS.find(x=>x.territorio_id===$('i-ruta').value&&x.estado==='en_curso');if(!r)return;localStorage.setItem('sabueso_ruta_'+S.emp,r.id);ir('visita');}
 async function capZona(input){
-  if(!input.files||!input.files[0]) return; const r=RUTAS.find(x=>x.id===$('i-ruta').value); if(!r){toast('Escoge una ruta');return;}
+  if(!input.files||!input.files[0]) return; const zz=ZONAS.find(x=>x.id===$('i-ruta').value); if(!zz){toast('Escoge la zona');return;}
+  let r; try{r=await asegurarRuta(zz.id);}catch(e){toast('No se pudo crear la ruta: '+e.message);return;}
   const box=verFoto(input); try{gps();}catch(e){}
   try{
     const url=await subir(input.files[0],'zona'); box.classList.add('ok'); box.querySelector('.up').textContent='✓ subida';
