@@ -68,6 +68,7 @@ label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#37
 .ruta{display:flex;gap:10px;align-items:center;padding:11px 0;border-top:1px solid #f3f4f6;flex-wrap:wrap}.ruta:first-child{border-top:0}.ruta b{display:block}.ruta small{color:var(--muted)}
 .chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:800;white-space:nowrap}
 .c-ph{background:#ffedd5;color:#b45309}.c-ec{background:#dbeafe;color:#1d4ed8}.c-he{background:#dcfce7;color:#15803d}.c-ve{background:#fee2e2;color:#b91c1c}
+.caja{position:absolute;left:0;top:1px;width:26px;height:26px;border:2px solid #9ca3af;border-radius:7px;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;color:#fff}.caja.on{background:var(--ok);border-color:var(--ok)}
 .fdet>summary{cursor:pointer;list-style:none;position:relative;padding-right:26px;font-size:15px}.fdet>summary::-webkit-details-marker{display:none}.fdet>summary::after{content:'▸';position:absolute;right:2px;top:0;color:var(--muted)}.fdet[open]>summary::after{content:'▾'}
 .zmapa{height:260px;border-radius:12px;border:1px solid var(--line);margin:10px 0;background:#eef2f7;z-index:0}
 .zdet{border-top:1px solid #f3f4f6;padding:10px 0}.zdet:first-child{border-top:0}.zdet>summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:center;font-size:14.5px}.zdet>summary::-webkit-details-marker{display:none}.zdet>summary::before{content:'▸';color:var(--muted)}.zdet[open]>summary::before{content:'▾'}
@@ -131,7 +132,7 @@ label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#37
     <label>Clave</label><input id="l-pwd" type="password" autocomplete="current-password">
     <button class="entrar" onclick="entrar()">Entrar</button>
     <div class="err" id="l-err"></div>
-    <div class="pie">SABUESO · UNA HERRAMIENTA DE CREADOR · POWERED BY NEGOCIOS CUÁNTICOS · v 4dic-10</div>
+    <div class="pie">SABUESO · UNA HERRAMIENTA DE CREADOR · POWERED BY NEGOCIOS CUÁNTICOS · v 4dic-11</div>
   </div></div>
 </div>
 
@@ -152,7 +153,7 @@ label.l{display:block;font-size:13px;font-weight:700;margin:14px 0 6px;color:#37
 
 <!-- 0 · FORMULARIOS -->
 <section class="pg" id="pg-form"><div class="cuerpo">
-  <div class="box"><h3>Formularios de la empresa</h3><p class="nota" style="margin:0">Una empresa puede tener varios formularios. Toca un formulario para ver una muestra de cómo queda: las fotos (fachada, muestra 1, muestra 2 y tarjeta) y las preguntas. Si es el que quieres, escógelo y sigue a Rutas.</p></div>
+  <div class="box"><h3>Formularios de la empresa</h3><p class="nota" style="margin:0">Una empresa puede tener varios formularios. Marca la casilla del formulario que vas a usar. Toca el nombre para ver una muestra de cómo queda: las fotos (fachada, muestra 1, muestra 2 y tarjeta) y las preguntas. Si es el que quieres, escógelo y sigue a Rutas.</p></div>
   <div id="form-lista"></div>
   <div class="box"><p class="nota" style="margin:0">Por ahora los formularios los deja listos Negocios Cuánticos. Si necesitas uno nuevo o cambiar una pregunta, pídelo y queda aquí.</p></div>
 </div></section>
@@ -277,7 +278,7 @@ const CLIENTES={
   demo:{nombre:'Demostración (pruebas)', clave:'', formularios:['general']}
 };
 
-const VER='4dic-10';   // súbelo en cada publicación: si en pantalla sale otro, es caché (F5)
+const VER='4dic-11';   // súbelo en cada publicación: si en pantalla sale otro, es caché (F5)
 let S=null, RUTAS=[], VIS={}, pos={lat:null,lng:null}, urls={}, interes='';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -340,10 +341,11 @@ function arrancar(){
 
 /* ---------- 0 · Formularios ---------- */
 function formElegido(){const k=localStorage.getItem('sabueso_form_'+S.emp);return formsEmp().includes(k)?k:formsEmp()[0];}
+function escogerForm(k){localStorage.setItem('sabueso_form_'+S.emp,k);$('r-form').value=k;pintaForms();pintaZonas();toast('✅ Formulario escogido');}
 function usarForm(k){localStorage.setItem('sabueso_form_'+S.emp,k);$('r-form').value=k;pintaForms();toast('✅ Formulario escogido: ahora inscribe la ruta');ir('rutas');}
 function pintaForms(){
   const cuadro=(ico,t)=>`<div class="foto" style="height:84px;cursor:default"><div class="ico" style="font-size:22px">${ico}</div><div class="txt">${t}</div></div>`;
-  $('form-lista').innerHTML=formsEmp().map(k=>{const f=FORMULARIOS[k],uso=formElegido()===k;return `<details class="box fdet"><summary><b>📋 ${esc(f.nombre)}</b>${uso?' <span class="chip c-he">En uso</span>':''}<span class="nota" style="display:block;margin:3px 0 0">${esc(f.para)}</span></summary>
+  $('form-lista').innerHTML=formsEmp().map(k=>{const f=FORMULARIOS[k],uso=formElegido()===k;return `<details class="box fdet" style="${uso?'border:2px solid var(--gold)':''}"><summary><span class="caja${uso?' on':''}" title="Escoger este formulario" onclick="event.preventDefault();event.stopPropagation();escogerForm('${k}')">${uso?'✓':''}</span><span style="display:block;margin-left:38px"><b>📋 ${esc(f.nombre)}</b>${uso?' <span class="chip c-he">En uso</span>':''}<span class="nota" style="display:block;margin:3px 0 0">${esc(f.para)}</span></span></summary>
     <div class="nota" style="margin:12px 0 6px"><b>Así se ve en la calle</b> (muestra):</div>
     <div class="muestra">
       <div class="fotos" style="grid-template-columns:repeat(4,1fr)">${cuadro('🏪','Foto fachada')}${cuadro('📦','Foto muestra 1')}${cuadro('📦','Foto muestra 2')}${cuadro('💳','Foto tarjeta')}</div>
