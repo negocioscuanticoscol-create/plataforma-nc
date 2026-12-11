@@ -1067,7 +1067,8 @@ const App={
         const nuevo=(+((p&&p.existencias)||0))-it.qty;
         if(p)await PATCH('kruh_productos?id=eq.'+it.producto_id,{existencias:nuevo});
         saldos.push({nombre:it.nombre,qty:it.qty,saldo:nuevo}); }
-      const bv={cliente:cli||'Mostrador',telefono:tel,producto:items.map(i=>i.nombre+' ×'+i.qty).join(', '),subtotal:sub,iva,domicilio:dom,monto:total,forma_pago:fp};
+      const bv={cliente:cli||'Mostrador',telefono:tel,producto:items.map(i=>i.nombre+' ×'+i.qty).join(', '),subtotal:sub,iva,domicilio:dom,monto:total,forma_pago:fp,
+                documento:esFactura?'factura':'proforma',barrio:barrio||null};   // 11 dic 2026: la venta dice si fue proforma o factura
       if(!await POST('kruh_ventas',{...bv,descuento:desc})) await POST('kruh_ventas',bv);   // sin la columna descuento
       if(dom>0) await this._sumarDomicilio(dom,fp);
       const resCli=await this._guardarClientePedido(cli,tel,barrio,fiscal)||{}; const nuevoCli=resCli.nuevo||'';
