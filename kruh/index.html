@@ -437,8 +437,6 @@ const App={
         background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:4px 10px;color:var(--ink2)"
         >${esc(p.nombre)}</a>`).join('')}</div>`;
     this.set(`<h1>Recetas y costos</h1><div class="sub">Producto → ingredientes → cuánto consume de cada uno al precio de Compras → costo, precio, IVA y margen</div>
-      <button class="btn acc" onclick="App.prodModal()">＋ Nuevo producto</button>
-
       <div class="card" style="margin-top:12px;border-width:2px;border-color:${(sinRec.length||prodsDesact.length)?'var(--warn)':'var(--ok)'}">
         ${(sinRec.length||prodsDesact.length)?`
           <div style="font-family:Fraunces,serif;font-size:16px">Falta por revisar</div>
@@ -513,7 +511,7 @@ const App={
       <label class="btn gh sm" style="cursor:pointer;white-space:nowrap">📷 Adicionar<input type="file" accept="image/*" style="display:none" onchange="App.subirFoto(this,'${id||''}')"></label></div>
       <img id="p_foto_prev" src="${esc(p.foto_url||'')}" style="${p.foto_url?'':'display:none;'}max-width:130px;border-radius:8px;margin-top:6px">
       <button class="btn acc full" onclick="App.prodSave('${id||''}')">Guardar producto</button>
-      <div class="hint">Los ingredientes se agregan en el cajón del producto.</div>
+      <div class="hint">Los ingredientes se agregan en Recetas, en el cajón del producto.</div>
       ${id?`<button class="btn gh full" onclick="App.prodDel('${id}')" style="color:var(--bad)">Eliminar producto</button>`:''}`);
   },
   CATPROD:['Panadería','Conservas','Repostería','Productos Eventos','Servicio'],
@@ -523,8 +521,8 @@ const App={
   async prodSave(id){ const sc=$('p_cat'); const cat=sc.value==='__otra'?($('p_cat2').value||'').trim():sc.value;
     const b={nombre:$('p_nom').value.trim(),categoria:cat,presentacion:$('p_pres').value.trim(),peso:+$('p_peso').value||0,unidad:$('p_uni').value.trim()||'g',precio:+$('p_pre').value||0,iva_pct:+$('p_iva').value||0,inv_min:+$('p_min').value||0,perecedero:$('p_per').value==='true',refrigeracion:$('p_refri').value==='true',foto_url:$('p_foto').value.trim()};
     if(!b.nombre){alert('Ponle nombre');return;} if(id) await PATCH('kruh_productos?id=eq.'+id,b); else await POST('kruh_productos',b);
-    cerrar(); toast('Guardado · ya está en el catálogo'); this.vRecetas(); },
-  async prodDel(id){ if(!this._okBorrar())return; await DEL('kruh_recetas?producto_id=eq.'+id); await DEL('kruh_productos?id=eq.'+id); cerrar(); toast('Eliminado'); this.vRecetas(); },
+    cerrar(); toast('Guardado · ya está en el catálogo'); (this.view==='pedidos'?this.vPedidos():this.vRecetas()); },
+  async prodDel(id){ if(!this._okBorrar())return; await DEL('kruh_recetas?producto_id=eq.'+id); await DEL('kruh_productos?id=eq.'+id); cerrar(); toast('Eliminado'); (this.view==='pedidos'?this.vPedidos():this.vRecetas()); },
   recModal(pid,ingId){ const mp=this._mp||[], r=ingId?((this._recsAll||[]).find(x=>x.id===ingId)||{}):{};
     modal(`<h3 style="font-family:Fraunces,serif;margin-bottom:8px">${ingId?'Editar':'Agregar'} ingrediente</h3>
       <label>Materia prima (trae el costo de lo que compraste)</label>
@@ -604,7 +602,9 @@ const App={
     const fac=bruto>0?(bruto-desc)/bruto:1; sub*=fac; iva*=fac;    // el descuento baja base e IVA a prorrata
     this._sub=sub; this._iva=iva; this._desc=desc;
     const total=bruto-desc+dom;   // el precio YA incluye IVA: total igual; con tarjeta se desglosa la base+IVA
+    /* 11 dic 2026 (José): «Ingresar producto» se pasó de Recetas a Pedidos (aquí es donde se ve el catálogo) */
     this.set(`<h1>Pedidos</h1><div class="sub">Toca − / + para armar el pedido; la cuenta se calcula al lado</div>
+      ${this.puedeGestionar?`<button class="btn acc" onclick="App.prodModal()" style="margin-bottom:12px">＋ Ingresar producto</button>`:''}
       <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
         <div style="flex:1;min-width:250px"><div class="grid" style="grid-template-columns:repeat(2,1fr)">
           ${prods.length?prods.map(p=>{const q=cart[p.id]||0;return `<div class="pcard">
