@@ -521,14 +521,44 @@ const App={
           <div class="row" style="justify-content:space-between;margin-top:8px;font-size:13px"><span class="dim">Costo de ingredientes</span><b>${money(costo)}</b></div>
           <div class="row" style="justify-content:space-between;font-size:13px"><span class="dim">Precio de venta</span><b>${money(p.precio)}</b></div>`:''}
       </div>`:''}</div>`; },
+  /* 11 dic 2026 (José): en Pedidos, «Configuración de materias primas»: primero se crea el producto con su nombre (o se escoge uno)
+     y enseguida se le van poniendo los ingredientes con su cantidad, uno tras otro, hasta terminar. Usa lo mismo del cajón de Recetas. */
+  async cfgModal(pid){ if(pid!==undefined) this._cfgProd=pid;
+    const [prods,recs,mp]=await Promise.all([GET('kruh_productos?order=nombre&limit=1000'),GET('kruh_recetas?order=creado_en&limit=5000'),GET('kruh_materiaprima?order=nombre&limit=2000')]);
+    this._mp=mp; const id=this._cfgProd||'', p=prods.find(x=>x.id===id), rr=recs.filter(r=>r.producto_id===id);
+    const costo=rr.reduce((a,r)=>a+(+r.cantidad||0)*(+r.costo_unit||0),0);
+    modal(`<h3 style="font-family:Fraunces,serif;margin-bottom:8px">⚙️ Configuración de materias primas</h3>
+      <div style="font-size:11px;font-weight:800;color:var(--acc);margin-bottom:4px">1 · EL PRODUCTO</div>
+      <select id="cfg_prod" onchange="App.cfgModal(this.value)"><option value="">— Escoge un producto —</option>${prods.map(x=>`<option value="${x.id}" ${x.id===id?'selected':''}>${esc(x.nombre)}</option>`).join('')}</select>
+      ${!p?`<div class="row" style="gap:6px;margin-top:6px"><input id="cfg_nuevo" placeholder="…o escribe el nombre del producto NUEVO" style="flex:1" onkeydown="if(event.key==='Enter')App.cfgCrear()">
+        <button class="btn acc" onclick="App.cfgCrear()">Crear</button></div>
+        <div class="hint">Al crearlo queda en el catálogo; el precio, la foto y lo demás se completan después con «Ingresar producto» o en Recetas (✎).</div>`
+      :`<div style="margin-top:10px;font-size:11px;font-weight:800;color:var(--acc)">2 · LOS INGREDIENTES · ${rr.length}</div>
+        ${rr.length?rr.map((r,i)=>`<div class="row" style="justify-content:space-between;align-items:baseline;padding:4px 0;border-bottom:1px solid var(--line2);font-size:13px">
+          <span style="flex:1"><b style="color:var(--mut);margin-right:6px">${i+1}.</b>${esc(r.ingrediente)}</span><span style="white-space:nowrap;margin-right:8px">${num(r.cantidad)} ${esc(r.unidad||'')}</span>
+          <b style="white-space:nowrap">${money((+r.cantidad||0)*(+r.costo_unit||0))}</b><a onclick="App.cfgQuitar('${r.id}',true)" style="color:var(--bad);cursor:pointer;margin-left:8px">✕</a></div>`).join(''):'<div class="hint">Todavía no tiene ingredientes.</div>'}
+        <div style="margin-top:8px;background:var(--paper);border-radius:9px;padding:9px 10px">
+          <div style="font-size:11px;font-weight:800;color:var(--acc);margin-bottom:6px">＋ INGREDIENTE ${rr.length+1}</div>
+          <select id="cfg_mp" onchange="App.cfgMp()"><option value="">— Escoge la materia prima —</option>${mp.map(m=>`<option value="${m.id}" data-n="${esc(m.nombre)}" data-cu="${m.costo_unit||0}" data-uni="${esc(m.unidad||'')}">${esc(m.nombre)} · ${money(m.costo_unit)}/${esc(m.unidad||'kg')}</option>`).join('')}</select>
+          <div class="g3" style="margin-top:6px"><div><label>Cantidad</label><input id="cfg_cant" type="number" inputmode="decimal" onkeydown="if(event.key==='Enter')App.cfgAgregar(true)"></div>
+            <div><label>Unidad</label><input id="cfg_uni" placeholder="g, ml, und"></div>
+            <div><label>Costo x unidad</label><input id="cfg_cu" type="number" inputmode="decimal"></div></div>
+          <button class="btn acc full" onclick="App.cfgAgregar(true)" style="margin-top:6px">＋ Agregar y seguir con otro</button></div>
+        <div class="row" style="justify-content:space-between;margin-top:8px;font-size:13px"><span class="dim">Costo de ingredientes</span><b>${money(costo)}</b></div>
+        <div class="row" style="justify-content:space-between;font-size:13px"><span class="dim">Precio de venta</span><b>${money(p.precio)}</b></div>
+        <button class="btn gh full" style="margin-top:8px" onclick="cerrar()">Listo, terminé</button>`}`);
+    if(p){ const m=$('cfg_mp'); if(m)m.focus(); } else { const n=$('cfg_nuevo'); if(n)n.focus(); } },
+  async cfgCrear(){ const n=($('cfg_nuevo')&&$('cfg_nuevo').value||'').trim(); if(!n){alert('Escribe el nombre del producto');return;}
+    const r=await POST('kruh_productos',{nombre:n,categoria:'Panadería',unidad:'g',perecedero:true,precio:0,iva_pct:0});
+    if(!r){toast('⚠️ No se pudo crear');return;} toast('Producto creado · ahora sus ingredientes'); this.cfgModal(r.id); },
   cfgMp(){ const s=$('cfg_mp'), o=s&&s.options[s.selectedIndex]; if(!o||!o.value)return; $('cfg_cu').value=o.dataset.cu||0; if(!$('cfg_uni').value)$('cfg_uni').value=o.dataset.uni||'g'; $('cfg_cant').focus(); },
-  async cfgAgregar(){ const pid=this._cfgProd, s=$('cfg_mp'), o=s&&s.options[s.selectedIndex];
+  async cfgAgregar(enModal){ const pid=this._cfgProd, s=$('cfg_mp'), o=s&&s.options[s.selectedIndex];
     if(!pid){alert('Escoge el producto');return;} if(!o||!o.value){alert('Escoge la materia prima');return;}
     const cant=+$('cfg_cant').value||0; if(cant<=0){alert('Pon el gramaje o la cantidad');$('cfg_cant').focus();return;}
     const r=await POST('kruh_recetas',{producto_id:pid,ingrediente:o.dataset.n||'',cantidad:cant,unidad:($('cfg_uni').value||'').trim(),costo_unit:+$('cfg_cu').value||0});
     if(!r){toast('⚠️ No se pudo guardar');return;}
-    toast('Agregado · sigue con el próximo'); await this.vRecetas(); const m=$('cfg_mp'); if(m)m.focus(); },
-  async cfgQuitar(id){ if(!confirm('¿Quitar este ingrediente del producto?'))return; await DEL('kruh_recetas?id=eq.'+id); this.vRecetas(); },
+    toast('Agregado · sigue con el próximo'); if(enModal){ this.cfgModal(); return; } await this.vRecetas(); const m=$('cfg_mp'); if(m)m.focus(); },
+  async cfgQuitar(id,enModal){ if(!confirm('¿Quitar este ingrediente del producto?'))return; await DEL('kruh_recetas?id=eq.'+id); if(enModal)this.cfgModal(); else this.vRecetas(); },
   prodModal(id){ const p=(this._prods||[]).find(x=>x.id===id)||{};
     modal(`<h3 style="font-family:Fraunces,serif;margin-bottom:8px">${id?'Editar':'Nuevo'} producto</h3>
       <label>Nombre</label><input id="p_nom" value="${esc(p.nombre||'')}">
@@ -641,7 +671,8 @@ const App={
     const total=bruto-desc+dom;   // el precio YA incluye IVA: total igual; con tarjeta se desglosa la base+IVA
     /* 11 dic 2026 (José): «Ingresar producto» se pasó de Recetas a Pedidos (aquí es donde se ve el catálogo) */
     this.set(`<h1>Pedidos</h1><div class="sub">Toca − / + para armar el pedido; la cuenta se calcula al lado</div>
-      ${this.puedeGestionar?`<button class="btn acc" onclick="App.prodModal()" style="margin-bottom:12px">＋ Ingresar producto</button>`:''}
+      ${this.puedeGestionar?`<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn acc" onclick="App.prodModal()">＋ Ingresar producto</button>
+        <button class="btn gh" onclick="App.cfgModal()">⚙️ Configuración de materias primas</button></div>`:''}
       <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
         <div style="flex:1;min-width:250px"><div class="grid" style="grid-template-columns:repeat(2,1fr)">
           ${prods.length?prods.map(p=>{const q=cart[p.id]||0;return `<div class="pcard">
