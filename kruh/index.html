@@ -437,6 +437,7 @@ const App={
         background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:4px 10px;color:var(--ink2)"
         >${esc(p.nombre)}</a>`).join('')}</div>`;
     this.set(`<h1>Recetas y costos</h1><div class="sub">Producto → ingredientes → cuánto consume de cada uno al precio de Compras → costo, precio, IVA y margen</div>
+      ${this._cfgHTML(prods,rBy,mp)}
       <div class="card" style="margin-top:12px;border-width:2px;border-color:${(sinRec.length||prodsDesact.length)?'var(--warn)':'var(--ok)'}">
         ${(sinRec.length||prodsDesact.length)?`
           <div style="font-family:Fraunces,serif;font-size:16px">Falta por revisar</div>
@@ -492,6 +493,42 @@ const App={
               <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);margin-top:4px;padding-top:4px"><span class="dim">Margen bruto</span><b style="color:${margen>=0?'var(--ok)':'var(--bad)'}">${money(margen)} · ${mpct.toFixed(0)}%</b></div>
             </div>`:''}</div>`;}).join('')}</div></div>`).join(''):'<div class="empty">Aún no hay productos. Crea el primero.</div>'}`);
   },
+  /* ===== CONFIGURACIÓN DE PRODUCTO (11 dic 2026, José) =====
+     Un cajón aparte: se escoge el producto y se le van agregando ingredientes uno tras otro (materia prima + gramaje),
+     con «＋ Agregar» que deja listo el siguiente, hasta terminar la receta. El costo sale del precio de Compras. */
+  _cfgHTML(prods,rBy,mp){ const ab=!!this._cfgOpen, pid=this._cfgProd||'', p=prods.find(x=>x.id===pid), rr=pid?(rBy[pid]||[]):[];
+    const costo=rr.reduce((a,r)=>a+(+r.cantidad||0)*(+r.costo_unit||0),0);
+    return `<div class="card" style="margin-top:12px;border-width:2px;border-color:var(--acc)">
+      <div class="row" style="justify-content:space-between;align-items:center;cursor:pointer" onclick="App._cfgOpen=!App._cfgOpen;App.vRecetas()">
+        <div style="font-family:Fraunces,serif;font-size:16px">${ab?'▾':'▸'} Configuración de producto</div><span class="hint">ingredientes y gramaje de cada producto</span></div>
+      ${ab?`<div style="margin-top:10px">
+        <label>Producto</label>
+        <select id="cfg_prod" onchange="App._cfgProd=this.value;App.vRecetas()"><option value="">— Escoge el producto —</option>${prods.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${esc(x.nombre)}</option>`).join('')}</select>
+        ${p?`<div style="margin-top:10px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)">Lleva · ${rr.length} ${rr.length===1?'ingrediente':'ingredientes'}</div>
+          ${rr.length?rr.map((r,i)=>`<div class="row" style="justify-content:space-between;align-items:baseline;padding:4px 0;border-bottom:1px solid var(--line2);font-size:13px">
+            <span style="flex:1"><b style="color:var(--mut);margin-right:6px">${i+1}.</b>${esc(r.ingrediente)}</span>
+            <span style="white-space:nowrap;margin-right:8px">${num(r.cantidad)} ${esc(r.unidad||'')}</span>
+            <b style="white-space:nowrap">${money((+r.cantidad||0)*(+r.costo_unit||0))}</b>
+            <a onclick="App.cfgQuitar('${r.id}')" title="Quitar" style="color:var(--bad);cursor:pointer;margin-left:8px">✕</a></div>`).join(''):'<div class="hint">Todavía no tiene ingredientes. Agrega el primero abajo.</div>'}
+          <div style="margin-top:10px;background:var(--paper);border-radius:9px;padding:9px 10px">
+            <div style="font-size:11px;font-weight:800;color:var(--acc);margin-bottom:6px">＋ INGREDIENTE ${rr.length+1}</div>
+            <select id="cfg_mp" onchange="App.cfgMp()"><option value="">— Escoge la materia prima —</option>${mp.map(m=>`<option value="${m.id}" data-n="${esc(m.nombre)}" data-cu="${m.costo_unit||0}" data-uni="${esc(m.unidad||'')}">${esc(m.nombre)} · ${money(m.costo_unit)}/${esc(m.unidad||'kg')}</option>`).join('')}</select>
+            <div class="g3" style="margin-top:6px"><div><label>Gramaje / cantidad</label><input id="cfg_cant" type="number" inputmode="decimal" onkeydown="if(event.key==='Enter')App.cfgAgregar()"></div>
+              <div><label>Unidad</label><input id="cfg_uni" placeholder="g, ml, und"></div>
+              <div><label>Costo x unidad</label><input id="cfg_cu" type="number" inputmode="decimal"></div></div>
+            <button class="btn acc full" onclick="App.cfgAgregar()" style="margin-top:6px">＋ Agregar y seguir con otro</button>
+            <div class="hint" style="margin-top:4px">Escoge la materia prima, pon cuánto usa y dale Agregar (o Enter). Queda listo para el siguiente. Cuando termines, cierra el cajón.</div></div>
+          <div class="row" style="justify-content:space-between;margin-top:8px;font-size:13px"><span class="dim">Costo de ingredientes</span><b>${money(costo)}</b></div>
+          <div class="row" style="justify-content:space-between;font-size:13px"><span class="dim">Precio de venta</span><b>${money(p.precio)}</b></div>`:''}
+      </div>`:''}</div>`; },
+  cfgMp(){ const s=$('cfg_mp'), o=s&&s.options[s.selectedIndex]; if(!o||!o.value)return; $('cfg_cu').value=o.dataset.cu||0; if(!$('cfg_uni').value)$('cfg_uni').value=o.dataset.uni||'g'; $('cfg_cant').focus(); },
+  async cfgAgregar(){ const pid=this._cfgProd, s=$('cfg_mp'), o=s&&s.options[s.selectedIndex];
+    if(!pid){alert('Escoge el producto');return;} if(!o||!o.value){alert('Escoge la materia prima');return;}
+    const cant=+$('cfg_cant').value||0; if(cant<=0){alert('Pon el gramaje o la cantidad');$('cfg_cant').focus();return;}
+    const r=await POST('kruh_recetas',{producto_id:pid,ingrediente:o.dataset.n||'',cantidad:cant,unidad:($('cfg_uni').value||'').trim(),costo_unit:+$('cfg_cu').value||0});
+    if(!r){toast('⚠️ No se pudo guardar');return;}
+    toast('Agregado · sigue con el próximo'); await this.vRecetas(); const m=$('cfg_mp'); if(m)m.focus(); },
+  async cfgQuitar(id){ if(!confirm('¿Quitar este ingrediente del producto?'))return; await DEL('kruh_recetas?id=eq.'+id); this.vRecetas(); },
   prodModal(id){ const p=(this._prods||[]).find(x=>x.id===id)||{};
     modal(`<h3 style="font-family:Fraunces,serif;margin-bottom:8px">${id?'Editar':'Nuevo'} producto</h3>
       <label>Nombre</label><input id="p_nom" value="${esc(p.nombre||'')}">
