@@ -245,6 +245,7 @@ const App={
         ${ventasM>=meta&&meta>0?`<div style="margin-top:8px;background:var(--okbg);border:1px solid #c3ddbb;border-radius:9px;padding:10px 12px">
           <b style="color:var(--ok)">✅ Se duplicó el promedio</b>
           <div style="font-size:12.5px;margin-top:2px">Ya se puede cobrar la instalación del motor de ventas.</div></div>`:''}</div>
+      ${this._dashResumen()}
       <h1 style="font-size:18px;margin-top:20px">Mes a mes vs meta</h1>
       <div class="sub" style="margin-bottom:8px">Toca un mes para ver la venta de cada día.</div>
       <div id="dashLista">${this._dashLista()}</div>
@@ -315,6 +316,24 @@ const App={
   },
   /* Mes a mes. Se dibuja aparte para poder abrir y cerrar el detalle de días
      sin volver a pedirle nada a la base. */
+  /* 11 dic 2026 (José): resumen de ABRIL a DICIEMBRE en una tabla: ventas − costos − gastos = utilidad, mes por mes y el total.
+     Mismos números de la lista de abajo (gastos sin las compras, que van en el costo). */
+  _dashResumen(){
+    const c=this._dashCtx; if(!c) return '';
+    const {meses,mesNom,costo,gastosM,vMes,costoReal,gastoReal}=c;
+    const NOM=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+    const filas=NOM.slice(3).map(n=>{ const m=(meses||[]).find(x=>String(x.mes||'').toLowerCase()===n)||{mes:n};
+      const es=n===String(mesNom||'').toLowerCase();
+      const v=vMes(m)||0, cc=es?costo:(costoReal(m.mes)||+m.costo||0), gg=es?gastosM:(m.cerrado?(+m.gastos||0):(gastoReal(m.mes)||+m.gastos||0));
+      return {n,v,cc,gg,u:v-cc-gg,es}; });
+    const T=filas.reduce((a,f)=>({v:a.v+f.v,cc:a.cc+f.cc,gg:a.gg+f.gg,u:a.u+f.u}),{v:0,cc:0,gg:0,u:0});
+    const td=(x,b)=>`<td style="text-align:right;padding:5px 8px;${b?'font-weight:800;':''}">${money(x)}</td>`;
+    return `<h1 style="font-size:18px;margin-top:20px">Abril a diciembre · ventas − costos − gastos</h1>
+      <div class="card" style="overflow-x:auto;padding:8px"><table style="width:100%;border-collapse:collapse;font-size:13px">
+        <thead><tr style="color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.05em"><th style="text-align:left;padding:5px 8px">Mes</th><th style="text-align:right;padding:5px 8px">Ventas</th><th style="text-align:right;padding:5px 8px">− Costos</th><th style="text-align:right;padding:5px 8px">− Gastos</th><th style="text-align:right;padding:5px 8px">= Utilidad</th></tr></thead>
+        <tbody>${filas.map(f=>`<tr style="border-top:1px solid var(--line2)"><td style="padding:5px 8px;text-transform:capitalize">${f.n}${f.es?' <span class="tag np">en vivo</span>':''}</td>${td(f.v)}${td(f.cc)}${td(f.gg)}<td style="text-align:right;padding:5px 8px;font-weight:800;color:${f.u>=0?'var(--ok)':'var(--bad)'}">${money(f.u)}</td></tr>`).join('')}
+        <tr style="border-top:2px solid var(--line);background:var(--paper)"><td style="padding:6px 8px;font-weight:800">Total</td>${td(T.v,1)}${td(T.cc,1)}${td(T.gg,1)}<td style="text-align:right;padding:6px 8px;font-weight:800;color:${T.u>=0?'var(--ok)':'var(--bad)'}">${money(T.u)}</td></tr></tbody></table>
+        <div class="hint" style="margin-top:6px">Costos = lo que cuestan, según las recetas, los ingredientes de lo vendido. Gastos = la pestaña Gastos sin las compras de materia prima, empaques, etiquetas y aseo (esas ya van en el costo).</div></div>`; },
   _dashLista(){
     const c=this._dashCtx; if(!c) return '';
     const {meses,mesNom,auto,costo,gastosM,meta,ventasReales,vMes,costoReal,gastoReal}=c, abierto=this._dashMes||'';
