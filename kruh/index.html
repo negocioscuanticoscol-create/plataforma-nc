@@ -573,8 +573,8 @@ const App={
   FPPEDIDO:['Efectivo','Nequi','Transferencia','Tarjeta crédito'],
   async vPedidos(){
     this.loading();
-    const [prods,leads,hist]=await Promise.all([GET('kruh_productos?order=categoria,nombre&limit=1000'),GET('kruh_leads?select=id,nombre,telefono,direccion,tipo,infopromos&limit=3000'),GETALL('kruh_pedidos?select=items&limit=20000')]);
-    this._leads=leads;
+    const [prods,leads,hist,barrios]=await Promise.all([GET('kruh_productos?order=categoria,nombre&limit=1000'),GET('kruh_leads?select=id,nombre,telefono,direccion,tipo,infopromos,barrio,fiscal,cedula,email&limit=3000'),GETALL('kruh_pedidos?select=items&limit=20000'),GET('kruh_barrios?select=nombre&order=veces.desc,nombre&limit=2000')]);
+    this._leads=leads; this._barrios=(barrios||[]).map(b=>b.nombre);
     // los que más se venden, de primeras
     const vend={}; hist.forEach(p=>(p.items||[]).forEach(i=>{ if(i.producto_id)vend[i.producto_id]=(vend[i.producto_id]||0)+(+i.qty||0); }));
     /* Los DESTACADOS van de primeros (15-oct-2026, Jose: la Ghee). Despues, los que mas se venden. Un producto nuevo no tiene ventas
@@ -584,7 +584,7 @@ const App={
     // mapa por telefono con TODO el contacto. Si hay repetidos se guarda el primero y se cuenta
     this._telMap={}; leads.forEach(l=>{ const t=this._telKey(l.telefono); if(t.length<10)return;
       if(this._telMap[t]) this._telMap[t]._dup=(this._telMap[t]._dup||1)+1;
-      else this._telMap[t]={id:l.id,nombre:l.nombre||'',direccion:l.direccion||'',tipo:l.tipo||'comunidad',infopromos:!!l.infopromos}; });
+      else this._telMap[t]={id:l.id,nombre:l.nombre||'',direccion:l.direccion||'',tipo:l.tipo||'comunidad',infopromos:!!l.infopromos,barrio:l.barrio||'',fiscal:l.fiscal||null,cedula:l.cedula||'',email:l.email||''}; });
     // lista para buscar por NOMBRE: se guarda el nombre normalizado (sin tildes ni mayusculas)
     this._nomList=leads.filter(l=>String(l.nombre||'').trim()).map(l=>({
       nombre:l.nombre||'', telefono:l.telefono||'', direccion:l.direccion||'',
@@ -615,10 +615,18 @@ const App={
         </div></div>
         <div style="flex:0 0 228px;position:sticky;top:58px" class="card">
           <div style="font-family:Fraunces,serif;font-size:17px;margin-bottom:8px">La cuenta</div>
+          <!-- 11 dic 2026 (José): casilla de arriba = ¿proforma o factura? La factura pide los datos de la factura electrónica (la elabora la contadora y la manda por correo) -->
+          <div class="row" style="gap:0;margin-bottom:8px;border:1.5px solid var(--line);border-radius:9px;overflow:hidden">
+            <label style="flex:1;text-align:center;padding:6px 4px;cursor:pointer;font-size:12.5px;font-weight:700;margin:0;${this._cartDoc!=='factura'?'background:var(--acc);color:#fff':''}"><input type="radio" name="pd_doc" style="display:none" ${this._cartDoc!=='factura'?'checked':''} onchange="App._cartDoc='proforma';App._pedPaint()">Proforma</label>
+            <label style="flex:1;text-align:center;padding:6px 4px;cursor:pointer;font-size:12.5px;font-weight:700;margin:0;${this._cartDoc==='factura'?'background:var(--acc);color:#fff':''}"><input type="radio" name="pd_doc" style="display:none" ${this._cartDoc==='factura'?'checked':''} onchange="App._cartDoc='factura';App._pedPaint()">Factura</label>
+          </div>
           <input id="pd_tel" type="tel" inputmode="numeric" maxlength="14" placeholder="Celular — 10 dígitos" value="${esc(this._cartTel||'')}" oninput="App.pedTelLookup(this.value)">
           <div id="pd_found" style="font-size:11.5px;font-weight:600;line-height:1.45;margin:5px 0 2px;display:none"></div>
           <input id="pd_cli" placeholder="Cliente — también se busca solo" style="margin-bottom:6px" value="${esc(this._cartCli||'')}" oninput="App.pedNomLookup(this.value)">
+          <input id="pd_bar" list="pd_barrios" placeholder="Barrio" style="margin-bottom:6px" value="${esc(this._cartBar||'')}" oninput="App._cartBar=this.value">
+          <datalist id="pd_barrios">${(this._barrios||[]).map(b=>`<option value="${esc(b)}">`).join('')}</datalist>
           <input id="pd_dir" placeholder="Dirección" style="margin-bottom:6px" value="${esc(this._cartDir||'')}" oninput="App._cartDir=this.value">
+          ${this._cartDoc==='factura'?this._facturaCampos():''}
           <label class="row" style="gap:6px;align-items:center;font-size:12.5px;margin-bottom:6px;cursor:pointer">
             <input id="pd_promo" type="checkbox" style="width:auto;margin:0" ${this._cartPromo?'checked':''} onchange="App._cartPromo=this.checked"> Quiero promo
           </label>
@@ -660,8 +668,34 @@ const App={
   /* Vaciar deja la cuenta como recien abierta: productos, totales y datos del cliente */
   vaciarCuenta(){ this._cart={}; this._cartDom=0; this._cartDesc=0;
     this._cartCli=''; this._cartTel=''; this._cartDir=''; this._cartPromo=false;
-    this._cartTipo='comunidad'; this._cartHallado='';
+    this._cartTipo='comunidad'; this._cartHallado=''; this._cartBar=''; this._cartDoc='proforma'; this._cartFis={};
     this._pedPaint(); toast('Cuenta vaciada'); },
+  /* ===== FACTURA ELECTRÓNICA (11 dic 2026, José) =====
+     Lo que pide la DIAN del comprador para la factura electrónica (Res. 000165 de 2023, anexo técnico 1.9): tipo de persona,
+     tipo y número de documento (NIT con dígito de verificación), nombre o razón social, dirección, municipio y departamento,
+     correo donde le llega la factura, teléfono, régimen de IVA y responsabilidades fiscales (RUT casilla 53).
+     La contadora la elabora y la manda por correo: aquí solo se recogen los datos completos. */
+  FIS_DOC:[['13','Cédula de ciudadanía'],['31','NIT'],['22','Cédula de extranjería'],['41','Pasaporte'],['47','PEP'],['12','Tarjeta de identidad'],['42','Documento extranjero']],
+  FIS_RESP:[['R-99-PN','No aplica / otros'],['O-13','Gran contribuyente'],['O-15','Autorretenedor'],['O-23','Agente de retención de IVA'],['O-47','Régimen simple de tributación']],
+  _dvNit(n){ const d=String(n||'').replace(/\D/g,''); if(!d)return ''; const w=[3,7,13,17,19,23,29,37,41,43,47,53,59,67,71];
+    let t=0; d.split('').reverse().forEach((c,i)=>{t+=(+c)*(w[i]||0);}); const r=t%11; return String(r>1?11-r:r); },
+  _fis(k,v){ this._cartFis=this._cartFis||{}; this._cartFis[k]=v; if(k==='tipo_doc'||k==='numero'||k==='persona'){ this._pedPaint(); } },
+  _facturaCampos(){ const f=this._cartFis||{}, jur=f.persona==='juridica', doc=f.tipo_doc||(jur?'31':'13');
+    const sel=(k,ops,val)=>`<select onchange="App._fis('${k}',this.value)" style="margin-bottom:6px">${ops.map(([v,l])=>`<option value="${v}" ${val===v?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
+    const inp=(k,ph,extra)=>`<input placeholder="${ph}" value="${esc(f[k]||'')}" oninput="App._cartFis=App._cartFis||{};App._cartFis['${k}']=this.value" style="margin-bottom:6px" ${extra||''}>`;
+    return `<div style="border:1.5px solid var(--acc);border-radius:9px;padding:8px;margin:2px 0 8px;background:var(--paper)">
+      <div style="font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--acc);margin-bottom:6px">DATOS PARA LA FACTURA ELECTRÓNICA</div>
+      ${sel('persona',[['natural','Persona natural'],['juridica','Persona jurídica (empresa)']],f.persona||'natural')}
+      ${sel('tipo_doc',this.FIS_DOC,doc)}
+      <div class="row" style="gap:5px"><input placeholder="${doc==='31'?'NIT sin dígito':'Número de documento'}" inputmode="numeric" value="${esc(f.numero||'')}" onchange="App._fis('numero',this.value)" style="margin-bottom:6px;flex:1">
+        ${doc==='31'?`<input title="Dígito de verificación (se calcula solo)" value="${esc(this._dvNit(f.numero))}" readonly style="width:42px;text-align:center;margin-bottom:6px">`:''}</div>
+      ${inp('nombre',jur?'Razón social (como en el RUT)':'Nombres y apellidos completos')}
+      ${inp('correo','Correo donde le llega la factura','type="email"')}
+      ${inp('ciudad','Municipio / ciudad')}
+      ${inp('depto','Departamento')}
+      ${sel('regimen',[['49','No responsable de IVA'],['48','Responsable de IVA']],f.regimen||(jur?'48':'49'))}
+      ${sel('resp',this.FIS_RESP,f.resp||'R-99-PN')}
+      <div class="hint">La dirección y el celular son los de arriba. Responsabilidad fiscal = casilla 53 del RUT; si no sabe, «No aplica».</div></div>`; },
   /* al escribir el telefono se busca en el CRM y se rellena TODO lo que exista */
   pedTelLookup(v){ this._cartTel=v;
     const t=this._telKey(v), l=t.length>=10?(this._telMap||{})[t]:null;
@@ -669,7 +703,10 @@ const App={
       if(t.length>=10){ this._cartTipo='nuevo'; if($('pd_tipo'))$('pd_tipo').value='nuevo'; }
       this._cartHallado='';
       this._pintaHallado(); return; }
-    this._cartCli=l.nombre||''; this._cartDir=l.direccion||'';
+    this._cartCli=l.nombre||''; this._cartDir=l.direccion||''; this._cartBar=l.barrio||'';
+    if(l.fiscal&&typeof l.fiscal==='object') this._cartFis={...l.fiscal};
+    else if(l.cedula||l.email) this._cartFis={...(this._cartFis||{}),numero:(this._cartFis||{}).numero||l.cedula||'',correo:(this._cartFis||{}).correo||l.email||'',nombre:(this._cartFis||{}).nombre||l.nombre||''};
+    if($('pd_bar'))$('pd_bar').value=this._cartBar;
     this._cartPromo=!!l.infopromos; this._cartTipo=l.tipo||'comunidad';
     if($('pd_cli'))$('pd_cli').value=this._cartCli;
     if($('pd_dir'))$('pd_dir').value=this._cartDir;
@@ -876,6 +913,15 @@ const App={
         : 'A «'+cli+'» le falta el celular completo, así que NO va a quedar en la base y después no lo vas a poder buscar.\n\n¿Guardo el pedido así?';
       if(!confirm(msg)) return;
     }
+    const esFactura=this._cartDoc==='factura', barrio=(this._cartBar||'').trim();
+    let fiscal=null;
+    if(esFactura){ const f=this._cartFis||{}, jur=f.persona==='juridica', doc=f.tipo_doc||(jur?'31':'13');
+      fiscal={persona:f.persona||'natural',tipo_doc:doc,tipo_doc_nombre:(this.FIS_DOC.find(x=>x[0]===doc)||[])[1]||'',numero:String(f.numero||'').replace(/[^0-9A-Za-z]/g,''),
+        dv:doc==='31'?this._dvNit(f.numero):'',nombre:String(f.nombre||'').trim()||cli,correo:String(f.correo||'').trim(),ciudad:String(f.ciudad||'').trim(),
+        depto:String(f.depto||'').trim(),direccion:(this._cartDir||'').trim(),barrio,telefono:tel,regimen:f.regimen||(jur?'48':'49'),resp:f.resp||'R-99-PN'};
+      const falta=[!fiscal.numero&&'número de documento',!fiscal.nombre&&'nombre o razón social',!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(fiscal.correo)&&'correo válido',
+        !fiscal.direccion&&'dirección',!fiscal.ciudad&&'municipio',!fiscal.depto&&'departamento'].filter(Boolean);
+      if(falta.length){ alert('Para la FACTURA falta: '+falta.join(', ')+'.\n\nSi no los tiene, genera el pedido como Proforma.'); return; } }
     const desc=Math.min(Math.max(0,+(this._cartDesc||0)),bruto);
     const fac=bruto>0?(bruto-desc)/bruto:1; sub*=fac; iva*=fac;
     const total=bruto-desc+dom;
@@ -884,6 +930,7 @@ const App={
       const pef=this._num(this._cartPef), pot=this._num(this._cartPot);
       const base={cliente:cli,telefono:tel,items,domicilio:dom,total,forma_pago:fp,estado:'nuevo',
                   pago_efectivo:pef,pago_otro:pot};
+      Object.assign(base,{documento:esFactura?'factura':'proforma',barrio:barrio||null,factura:fiscal,factura_estado:esFactura?'pendiente':null});
       let ped=await POST('kruh_pedidos',{...base,descuento:desc});
       if(!ped) ped=await POST('kruh_pedidos',base);   // sin la columna descuento
       if(!ped){ toast('⚠️ No se pudo guardar el pedido'); return; }
@@ -904,8 +951,9 @@ const App={
       const bv={cliente:cli||'Mostrador',telefono:tel,producto:items.map(i=>i.nombre+' ×'+i.qty).join(', '),subtotal:sub,iva,domicilio:dom,monto:total,forma_pago:fp};
       if(!await POST('kruh_ventas',{...bv,descuento:desc})) await POST('kruh_ventas',bv);   // sin la columna descuento
       if(dom>0) await this._sumarDomicilio(dom,fp);
-      const resCli=await this._guardarClientePedido(cli,tel)||{}; const nuevoCli=resCli.nuevo||'';
-      this._cart={}; this._cartCli=''; this._cartTel=''; this._cartDom=0; this._cartDesc=0;
+      const resCli=await this._guardarClientePedido(cli,tel,barrio,fiscal)||{}; const nuevoCli=resCli.nuevo||'';
+      if(barrio) await this._guardarBarrio(barrio);
+      this._cart={}; this._cartCli=''; this._cartTel=''; this._cartDom=0; this._cartDesc=0; this._cartBar=''; this._cartFis={}; this._cartDoc='proforma';
       this._cartDir=''; this._cartPromo=false; this._cartTipo='comunidad'; this._cartHallado='';
       
       toast('Pedido generado'); await this.vPedidos();
@@ -923,7 +971,12 @@ const App={
   },
 
   /* si el cliente del pedido no está en el CRM, se registra solo */
-  async _guardarClientePedido(cli,tel){
+  /* 11 dic 2026: cada barrio nuevo queda en kruh_barrios (y suma uso si ya estaba), para que la lista se arme sola */
+  async _guardarBarrio(b){ const n=String(b||'').trim().replace(/\s+/g,' '); if(!n)return;
+    const ya=(this._barrios||[]).find(x=>x.toLowerCase()===n.toLowerCase());
+    if(ya){ const r=await GET('kruh_barrios?select=veces&nombre=eq.'+encodeURIComponent(ya)); if(r&&r[0]) await PATCH('kruh_barrios?nombre=eq.'+encodeURIComponent(ya),{veces:(+r[0].veces||1)+1}); }
+    else { await POST('kruh_barrios',{nombre:n}); (this._barrios=this._barrios||[]).push(n); } },
+  async _guardarClientePedido(cli,tel,barrio,fiscal){
     const nom=String(cli||'').trim(), k=this._telKey(tel);
     /* Devuelve {nuevo} si lo registro, o {falta} diciendo por que no pudo.
        Antes devolvia '' en los dos casos y la cajera nunca se enteraba de que
@@ -943,6 +996,8 @@ const App={
       if(dir && this._matchPor==='tel' && dir!==dirVieja) b.direccion=dir;
       if(promo!==!!ex.infopromos)b.infopromos=promo;
       if(tipo!==ex.tipo)b.tipo=tipo;
+      if(barrio && this._matchPor==='tel' && barrio!==String(ex.barrio||'')) b.barrio=barrio;
+      if(fiscal && this._matchPor==='tel'){ b.fiscal=fiscal; if(fiscal.correo)b.email=fiscal.correo; if(fiscal.numero)b.cedula=fiscal.numero; }
       if(!this._telKey(ex.telefono)&&k.length>=10) b.telefono=String(tel||'').trim();
       if(Object.keys(b).length){ const r=await PATCH('kruh_leads?id=eq.'+ex.id,b);
         if(r&&!r.ok) toast('⚠️ El pedido quedó, pero el CRM no se actualizó'); else Object.assign(ex,b); }
@@ -957,6 +1012,8 @@ const App={
       && this._telKey(l.telefono) && this._telKey(l.telefono)!==k);
     const b={nombre:nom,telefono:String(tel||'').trim(),direccion:dir,infopromos:promo,
       etapa:'contactado',tipo:tipo,canal:'local',interes:'Registrado desde un pedido'};
+    if(barrio) b.barrio=barrio;
+    if(fiscal){ b.fiscal=fiscal; if(fiscal.correo)b.email=fiscal.correo; if(fiscal.numero)b.cedula=fiscal.numero; }
     const r=await POST('kruh_leads',b);
     if(!r) return {falta:'no se pudo guardar en el CRM'};
     if(igual.length){ this._telMap=this._telMap||{};
