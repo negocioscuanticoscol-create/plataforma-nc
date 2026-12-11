@@ -624,7 +624,7 @@ const App={
       else this._telMap[t]={id:l.id,nombre:l.nombre||'',direccion:l.direccion||'',tipo:l.tipo||'comunidad',infopromos:!!l.infopromos,barrio:l.barrio||'',fiscal:l.fiscal||null,cedula:l.cedula||'',email:l.email||''}; });
     // lista para buscar por NOMBRE: se guarda el nombre normalizado (sin tildes ni mayusculas)
     this._nomList=leads.filter(l=>String(l.nombre||'').trim()).map(l=>({
-      nombre:l.nombre||'', telefono:l.telefono||'', direccion:l.direccion||'',
+      nombre:l.nombre||'', telefono:l.telefono||'', direccion:l.direccion||'', barrio:l.barrio||'', fiscal:l.fiscal||null,
       tipo:l.tipo||'comunidad', infopromos:!!l.infopromos, _k:this._nomKey(l.nombre)}));
     this._pedPaint();
   },
@@ -781,7 +781,9 @@ const App={
     this._pintaHallado(); },
   /* la cajera confirma que sí es esa persona y ahí sí se trae su celular */
   usarSugerido(){ const l=this._sugerido; if(!l) return;
-    this._cartTel=l.telefono||''; this._cartCli=l.nombre||''; this._cartDir=l.direccion||'';
+    this._cartTel=l.telefono||''; this._cartCli=l.nombre||''; this._cartDir=l.direccion||''; this._cartBar=l.barrio||'';
+    if(l.fiscal&&typeof l.fiscal==='object') this._cartFis={...l.fiscal};
+    if($('pd_bar'))$('pd_bar').value=this._cartBar;
     this._cartPromo=!!l.infopromos; this._cartTipo=l.tipo||'comunidad';
     if($('pd_tel'))$('pd_tel').value=this._cartTel;
     if($('pd_cli'))$('pd_cli').value=this._cartCli;
@@ -1033,7 +1035,8 @@ const App={
       if(dir && this._matchPor==='tel' && dir!==dirVieja) b.direccion=dir;
       if(promo!==!!ex.infopromos)b.infopromos=promo;
       if(tipo!==ex.tipo)b.tipo=tipo;
-      if(barrio && this._matchPor==='tel' && barrio!==String(ex.barrio||'')) b.barrio=barrio;
+      /* 11 dic 2026 (José): el barrio queda grabado siempre que la ficha no lo tenga (clientes viejos) o si lo identificamos por celular */
+      if(barrio && barrio!==String(ex.barrio||'') && (!String(ex.barrio||'').trim() || this._matchPor==='tel')) b.barrio=barrio;
       if(fiscal && this._matchPor==='tel'){ b.fiscal=fiscal; if(fiscal.correo)b.email=fiscal.correo; if(fiscal.numero)b.cedula=fiscal.numero; }
       if(!this._telKey(ex.telefono)&&k.length>=10) b.telefono=String(tel||'').trim();
       if(Object.keys(b).length){ const r=await PATCH('kruh_leads?id=eq.'+ex.id,b);
