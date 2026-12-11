@@ -199,7 +199,9 @@ const App={
     const costoPorMes={}, gastoPorMes={};
     peds.forEach(p=>{ const d=new Date(p.creado_en); if(isNaN(d)||d.getFullYear()!==now.getFullYear())return;
       let c=0; (p.items||[]).forEach(it=>{c+=(+it.qty||0)*(costoProd[it.producto_id]||0);}); costoPorMes[d.getMonth()+1]=(costoPorMes[d.getMonth()+1]||0)+c; });
-    gastos.forEach(g=>{ const ym=(g.fecha||g.creado_en||'').slice(0,7); if(ym.slice(0,4)!==String(now.getFullYear()))return;
+    /* 11 dic 2026 (José): las COMPRAS (materia prima, empaques, etiquetas, aseo) no se restan como gasto: ya entran por el costo de las
+       recetas de lo vendido. Antes se restaban dos veces y los meses salían en pérdida. Igual que la pestaña Gastos, que ya las separa. */
+    gastos.forEach(g=>{ if(this._esCompra(g))return; const ym=(g.fecha||g.creado_en||'').slice(0,7); if(ym.slice(0,4)!==String(now.getFullYear()))return;
       gastoPorMes[+ym.slice(5,7)]=(gastoPorMes[+ym.slice(5,7)]||0)+(+g.monto||0); });
     const idxMes=m=>this.MESNOM.findIndex(x=>x&&m&&x.toLowerCase()===String(m).toLowerCase());
     const costoReal=m=>costoPorMes[idxMes(m)]||0, gastoReal=m=>gastoPorMes[idxMes(m)]||0;
@@ -218,7 +220,7 @@ const App={
     const meta=promNC>0?promNC*2:(+manual.meta||40000000);
     const mesesUsados=kMeses.map(k=>this.MESNOM[+k]).filter(Boolean);
     const ymAct=now.getFullYear()+'-'+String(cm).padStart(2,'0');
-    const gastoLive=gastos.filter(g=>(g.fecha||g.creado_en||'').slice(0,7)===ymAct).reduce((a,g)=>a+(+g.monto||0),0);
+    const gastoLive=gastos.filter(g=>!this._esCompra(g)&&(g.fecha||g.creado_en||'').slice(0,7)===ymAct).reduce((a,g)=>a+(+g.monto||0),0);
     const gastosM=manual.cerrado?(+manual.gastos||0):(gastoLive||(+manual.gastos||0));
     const uneta=ubruta-gastosM;
     const vMes=m=>{const es=m.mes&&m.mes.toLowerCase()===mesNom.toLowerCase(); if(es)return ventasM; const r=ventasReales(m.mes); return r>0?r:(+m.ventas||0);};
