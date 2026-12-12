@@ -2271,8 +2271,16 @@ const App={
   /* ===================== MATERIA PRIMA ===================== */
   async vMateriaPrima(){
     this.loading();
-    const [mp,provs,mov]=await Promise.all([GET('kruh_materiaprima?order=categoria,nombre&limit=2000'),GET('kruh_proveedores?order=nombre&limit=2000'),GETALL('kruh_compras?order=fecha.desc,creado_en.desc&limit=5000')]);
+    const [mp,provs,mov,gas]=await Promise.all([GET('kruh_materiaprima?order=categoria,nombre&limit=2000'),GET('kruh_proveedores?order=nombre&limit=2000'),GETALL('kruh_compras?order=fecha.desc,creado_en.desc&limit=5000'),
+      GETALL('kruh_gastos?select=id,fecha,creado_en,rubro,proveedor,concepto,monto,factura,pagado&order=fecha.desc&limit=10000')]);
     this._mp=mp; this._provs=provs; this._mov=mov;
+    /* 11 dic 2026 (José): las compras se cargan en Gastos con su rubro (materia prima, empaques, aseo, etiquetas);
+       Gastos las saca de su lista y aquí se ven, mes a mes, por cajón. */
+    const cajG=g=>{const r=String(g.rubro||'').toLowerCase(); if(/empaq|envase/.test(r))return 'Empaques'; if(/aseo|consumib/.test(r))return 'Consumibles aseo'; if(/etiquet/.test(r))return 'Etiquetas'; return 'Materia prima';};
+    const compG=gas.filter(g=>this._esCompra(g)); this._compG=compG; this._cajG=cajG;
+    const mesC=this._mpMes||this._mesActual(); this._mpMes=mesC;
+    const mesesC=[...new Set(compG.map(g=>this._gasFecha(g).slice(0,7)).filter(Boolean).concat([mesC,this._mesActual()]))].sort().reverse();
+    const delMesC=compG.filter(g=>this._gasFecha(g).slice(0,7)===mesC), totC=delMesC.reduce((a,g)=>a+(+g.monto||0),0);
     const bajos=mp.filter(m=>(+m.existencias||0)<=(+m.stock_min||0)&&(+m.stock_min||0)>0);
     const valor=mp.reduce((a,m)=>a+(+m.existencias||0)*(+m.costo_unit||0),0);
     const caj=this._mpTab||'';
@@ -2281,18 +2289,36 @@ const App={
       if(/aseo|limpiez|consumib/.test(c))return 'Consumibles aseo';
       if(/etiqueta|sticker|rotul/.test(c))return 'Etiquetas';
       return 'Materia prima';};
-    this.set(`<h1>Compras</h1><div class="sub">Lo que le compras a proveedores · stock, costo y mínimo · toca un cajón para abrirlo</div>
-      <div class="kpis"><div class="kpi"><b>${mp.length}</b><span>Insumos</span></div>
-        <div class="kpi"><b style="color:${bajos.length?'var(--bad)':'var(--ok)'}">${bajos.length}</b><span>Bajo mínimo</span></div>
-        <div class="kpi dark"><b>${money(valor)}</b><span>Valor en existencias</span></div></div>
+    this.set(`<h1>Compras</h1><div class="sub">Lo que le compras a proveedores, mes a mes · se carga en Gastos con su rubro (materia prima, empaques, aseo, etiquetas) y aquí se ve · toca un cajón para abrirlo</div>
+      <div class="row" style="gap:8px;margin-bottom:12px;align-items:center"><span class="dim" style="font-size:12px">Mes:</span>
+        <select onchange="App._mpMes=this.value;App.vMateriaPrima()" style="width:auto">${mesesC.map(m=>`<option value="${esc(m)}" ${m===mesC?'selected':''}>${esc(this._ymNom(m))} ${esc(m.slice(0,4))}</option>`).join('')}</select>
+        <button class="btn acc sm" onclick="App.go('gastos')">＋ Registrar compra (en Gastos)</button></div>
+      <div class="kpis"><div class="kpi dark"><b>${money(totC)}</b><span>Compras de ${esc(this._ymNom(mesC))}</span></div>
+        <div class="kpi"><b>${delMesC.length}</b><span>Facturas de compra</span></div>
+        <div class="kpi"><b>${mp.length}</b><span>Insumos</span></div></div>
       <div class="row" style="gap:10px;margin-bottom:12px;flex-wrap:wrap">
-        ${this.CATCOMPRAS.map(c=>{const l=mp.filter(m=>cat(m)===c), v=l.reduce((a,m)=>a+(+m.existencias||0)*(+m.costo_unit||0),0);
-          return `<div class="cajon ${caj===c?'on':''}" onclick="App._mpTab=App._mpTab==='${esc(c)}'?'':'${esc(c)}';App.vMateriaPrima()"><b>${money(v)}</b>${esc(c)}<div style="font-size:11px;opacity:.75">${l.length} insumo(s)</div></div>`;}).join('')}
+        ${this.CATCOMPRAS.map(c=>{const l=delMesC.filter(g=>cajG(g)===c), v=l.reduce((a,g)=>a+(+g.monto||0),0);
+          return `<div class="cajon ${caj===c?'on':''}" onclick="App._mpTab=App._mpTab==='${esc(c)}'?'':'${esc(c)}';App.vMateriaPrima()"><b>${money(v)}</b>${esc(c)}<div style="font-size:11px;opacity:.75">${l.length} compra(s)</div></div>`;}).join('')}
         <div class="cajon ${caj==='mov'?'on':''}" onclick="App._mpTab=App._mpTab==='mov'?'':'mov';App.vMateriaPrima()">
-          <b>${mov.filter(c=>(+c.cantidad||0)>0).length}</b>📈 Movimientos<div style="font-size:11px;opacity:.75">compras por mes</div></div>
+          <b>${compG.length}</b>📈 Movimientos<div style="font-size:11px;opacity:.75">compras por mes</div></div>
         <div class="cajon ${caj==='nuevo'?'on':''}" onclick="App._mpTab='nuevo';App.vMateriaPrima()">＋ Nuevo insumo</div></div>
-      ${caj==='mov'?this._mpMovHTML():(caj==='nuevo'?this._mpNuevoHTML(provs):(caj?this._mpListaHTML(mp.filter(m=>cat(m)===caj),caj):'<div class="empty">👆 Toca un cajón para ver sus insumos.</div>'))}`);
+      ${caj==='mov'?this._mpMesesHTML(compG,cajG)+this._mpMovHTML():(caj==='nuevo'?this._mpNuevoHTML(provs):(caj?this._mpComprasHTML(delMesC.filter(g=>cajG(g)===caj),caj,mesC)
+        +`<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Insumos de ${esc(caj)} (${mp.filter(m=>cat(m)===caj).length}) · stock, costo y mínimo</summary>${this._mpListaHTML(mp.filter(m=>cat(m)===caj),caj)}</details>`
+        :'<div class="empty">👆 Toca un cajón para ver sus compras del mes.</div>'))}`);
   },
+  /* las facturas de compra del mes en un cajón */
+  _mpComprasHTML(l,caj,mes){ l=l.slice().sort((a,b)=>(this._gasFecha(b)+(b.creado_en||'')).localeCompare(this._gasFecha(a)+(a.creado_en||'')));
+    const T=l.reduce((a,g)=>a+(+g.monto||0),0);
+    if(!l.length) return `<div class="empty">No hay compras de ${esc(caj)} en ${esc(this._ymNom(mes))}. Se registran en <b>Gastos</b> con el rubro «${esc(caj)}».</div>`;
+    return `<div class="tbwrap"><table class="tb" style="min-width:520px"><thead><tr><th>Fecha</th><th>Proveedor</th><th>Qué se compró</th><th style="text-align:right">Valor</th></tr></thead><tbody>
+      ${l.map(g=>`<tr><td style="white-space:nowrap">${esc(this._gasFecha(g).slice(5).split('-').reverse().join('/'))}</td><td>${esc(g.proveedor||'—')}</td><td>${esc(g.concepto||'')}${+g.monto?'':' <span style="color:var(--bad);font-size:11px">· sin valor</span>'}</td><td style="text-align:right;font-weight:700">${money(g.monto)}</td></tr>`).join('')}
+      <tr style="border-top:2px solid var(--line)"><td colspan="3" style="font-weight:800">Total ${esc(caj)} · ${esc(this._ymNom(mes))}</td><td style="text-align:right;font-weight:800">${money(T)}</td></tr></tbody></table></div>`; },
+  /* compras por mes y por cajón */
+  _mpMesesHTML(compG,cajG){ const by={}; compG.forEach(g=>{const m=this._gasFecha(g).slice(0,7); if(!m)return; const o=by[m]=by[m]||{}; const k=cajG(g); o[k]=(o[k]||0)+(+g.monto||0);});
+    const ms=Object.keys(by).sort().reverse(), C=this.CATCOMPRAS;
+    return `<div class="tbwrap" style="margin-bottom:14px"><table class="tb" style="min-width:560px"><thead><tr><th>Mes</th>${C.map(c=>`<th style="text-align:right">${esc(c)}</th>`).join('')}<th style="text-align:right">Total</th></tr></thead><tbody>
+      ${ms.map(m=>{const o=by[m], t=C.reduce((a,c)=>a+(o[c]||0),0); return `<tr style="cursor:pointer" onclick="App._mpMes='${m}';App._mpTab='Materia prima';App.vMateriaPrima()"><td style="text-transform:capitalize">${esc(this._ymNom(m))} ${m.slice(0,4)}</td>${C.map(c=>`<td style="text-align:right">${money(o[c]||0)}</td>`).join('')}<td style="text-align:right;font-weight:800">${money(t)}</td></tr>`;}).join('')}
+      </tbody></table></div>`; },
   /* Movimientos de compra de insumos, mes por mes. Es el mismo selector que usan
      Proveedores y Gastos, para que se lea igual en las tres pantallas. */
   _mpMovHTML(){
