@@ -712,7 +712,7 @@ const App={
     const fp=this._cartFP||'Efectivo', esTar=/tarjeta/i.test(fp);
     let sub=0, iva=0, nItems=0, bruto=0;
     for(const id in cart){ const q=cart[id], p=prods.find(x=>x.id===id); if(!p)continue; const line=(+p.precio||0)*q; bruto+=line; nItems+=q;
-      if(esTar){ const base=line/(1+(+p.iva_pct||0)/100); sub+=base; iva+=line-base; } else sub+=line; }
+      if(esTar||this._cartDoc==='factura'){ const base=line/(1+this._pctImp(p)/100); sub+=base; iva+=line-base; } else sub+=line; }
     const dom=+(this._cartDom||0);
     const desc=Math.min(Math.max(0,+(this._cartDesc||0)),bruto);   // el descuento no puede pasarse del bruto
     const fac=bruto>0?(bruto-desc)/bruto:1; sub*=fac; iva*=fac;    // el descuento baja base e IVA a prorrata
@@ -768,10 +768,10 @@ const App={
                 <input type="number" min="0" value="${q}" onchange="App.cartQty('${id}',this.value)" title="Cantidad" style="width:50px;text-align:center;padding:3px 4px;font-size:13px;font-weight:700">
                 <span style="width:74px;text-align:right">${money((+p.precio||0)*q)}</span></div>`;}).join('')
               :'<div class="dim" style="text-align:center;padding:6px 0">Sin productos aún</div>'}
-            <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);margin-top:5px;padding-top:5px"><span class="dim">${esTar?'Base (sin IVA)':'Subtotal'}</span><b id="pd_sub">${money(sub)}</b></div>
+            <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);margin-top:5px;padding-top:5px"><span class="dim">${(esTar||this._cartDoc==='factura')?'Base (sin '+(this._impNom()==='IVA'?'IVA':'impoconsumo')+')':'Subtotal'}</span><b id="pd_sub">${money(sub)}</b></div>
             <div class="row" style="justify-content:space-between;align-items:center"><span class="dim">Descuento</span><input id="pd_desc" type="number" placeholder="0" value="${this._cartDesc||''}" oninput="App.descSet(this.value)" style="width:92px;text-align:right;padding:5px 8px;color:var(--bad)"></div>
             <div class="row" id="pd_dline" style="justify-content:space-between;font-size:11.5px;color:var(--bad);${desc>0?'':'display:none'}"><span>− descuento</span><span id="pd_dval">−${money(desc)}</span></div>
-            ${esTar?`<div class="row" style="justify-content:space-between"><span class="dim">IVA</span><span id="pd_iva">${money(iva)}</span></div>`:''}
+            ${(esTar||this._cartDoc==='factura')?`<div class="row" style="justify-content:space-between"><span class="dim">${this._impNom()}</span><span id="pd_iva">${money(iva)}</span></div>`:''}
             <div class="row" style="justify-content:space-between;align-items:center"><span class="dim">Domicilio</span><input id="pd_dom" type="number" placeholder="0" value="${this._cartDom||''}" oninput="App.domSet(this.value)" style="width:92px;text-align:right;padding:5px 8px"></div>
             <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);margin-top:5px;padding-top:5px"><span>Total</span><b id="pd_total" style="font-size:18px;color:var(--acc)">${money(total)}</b></div>
           </div>
@@ -785,7 +785,7 @@ const App={
   /* Vaciar deja la cuenta como recien abierta: productos, totales y datos del cliente */
   vaciarCuenta(){ this._cart={}; this._cartDom=0; this._cartDesc=0;
     this._cartCli=''; this._cartTel=''; this._cartDir=''; this._cartPromo=false;
-    this._cartTipo='comunidad'; this._cartHallado=''; this._cartBar=''; this._cartDoc='proforma'; this._cartFis={};
+    this._cartTipo='comunidad'; this._cartHallado=''; this._cartBar=''; this._cartDoc='proforma'; this._cartFis={}; this._cartImp='iva';
     this._pedPaint(); toast('Cuenta vaciada'); },
   /* ===== FACTURA ELECTRÓNICA (11 dic 2026, José) =====
      Lo que pide la DIAN del comprador para la factura electrónica (Res. 000165 de 2023, anexo técnico 1.9): tipo de persona,
@@ -797,11 +797,21 @@ const App={
   _dvNit(n){ const d=String(n||'').replace(/\D/g,''); if(!d)return ''; const w=[3,7,13,17,19,23,29,37,41,43,47,53,59,67,71];
     let t=0; d.split('').reverse().forEach((c,i)=>{t+=(+c)*(w[i]||0);}); const r=t%11; return String(r>1?11-r:r); },
   _fis(k,v){ this._cartFis=this._cartFis||{}; this._cartFis[k]=v; if(k==='tipo_doc'||k==='numero'||k==='persona'){ this._pedPaint(); } },
+  /* 14 dic 2026 (José): en la FACTURA se escoge el impuesto: IVA (el % de la ficha de cada producto) o IMPOCONSUMO
+     (8 % parejo sobre toda la cuenta, servicio de restaurante / panadería). Nunca los dos. El precio ya lo incluye:
+     el total no cambia, solo se desglosa base + impuesto. Queda guardado en factura.impuesto para la contadora. */
+  IMPOCONSUMO_PCT:8,
+  _pctImp(p){ return this._cartDoc==='factura'&&this._cartImp==='impoconsumo' ? this.IMPOCONSUMO_PCT : (+p.iva_pct||0); },
+  _impNom(){ return this._cartDoc==='factura'&&this._cartImp==='impoconsumo' ? 'Impoconsumo '+this.IMPOCONSUMO_PCT+'%' : 'IVA'; },
   _facturaCampos(){ const f=this._cartFis||{}, jur=f.persona==='juridica', doc=f.tipo_doc||(jur?'31':'13');
     const sel=(k,ops,val)=>`<select onchange="App._fis('${k}',this.value)" style="margin-bottom:6px">${ops.map(([v,l])=>`<option value="${v}" ${val===v?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
     const inp=(k,ph,extra)=>`<input placeholder="${ph}" value="${esc(f[k]||'')}" oninput="App._cartFis=App._cartFis||{};App._cartFis['${k}']=this.value" style="margin-bottom:6px" ${extra||''}>`;
     return `<div style="border:1.5px solid var(--acc);border-radius:9px;padding:8px;margin:2px 0 8px;background:var(--paper)">
       <div style="font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--acc);margin-bottom:6px">DATOS PARA LA FACTURA ELECTRÓNICA</div>
+      <div style="font-size:11px;font-weight:700;color:var(--mut);margin-bottom:3px">IMPUESTO DE ESTA FACTURA</div>
+      <div class="row" style="gap:0;margin-bottom:8px;border:1.5px solid var(--line);border-radius:9px;overflow:hidden">
+        ${[['iva','IVA'],['impoconsumo','Impoconsumo '+this.IMPOCONSUMO_PCT+'%']].map(([v,l])=>`<label style="flex:1;text-align:center;padding:6px 4px;cursor:pointer;font-size:12px;font-weight:700;margin:0;${(this._cartImp||'iva')===v?'background:var(--acc);color:#fff':''}"><input type="radio" name="pd_imp" style="display:none" ${(this._cartImp||'iva')===v?'checked':''} onchange="App._cartImp='${v}';App._pedPaint()">${l}</label>`).join('')}
+      </div>
       ${sel('persona',[['natural','Persona natural'],['juridica','Persona jurídica (empresa)']],f.persona||'natural')}
       ${sel('tipo_doc',this.FIS_DOC,doc)}
       <div class="row" style="gap:5px"><input placeholder="${doc==='31'?'NIT sin dígito':'Número de documento'}" inputmode="numeric" value="${esc(f.numero||'')}" onchange="App._fis('numero',this.value)" style="margin-bottom:6px;flex:1">
@@ -991,7 +1001,7 @@ const App={
     const esTar=/tarjeta/i.test(this._cartFP||'Efectivo');
     let sub=0, iva=0, bruto=0;
     for(const id in cart){ const q=cart[id], p=prods.find(x=>x.id===id); if(!p)continue; const line=(+p.precio||0)*q; bruto+=line;
-      if(esTar){ const base=line/(1+(+p.iva_pct||0)/100); sub+=base; iva+=line-base; } else sub+=line; }
+      if(esTar||this._cartDoc==='factura'){ const base=line/(1+this._pctImp(p)/100); sub+=base; iva+=line-base; } else sub+=line; }
     const dom=+(this._cartDom||0), desc=Math.min(Math.max(0,+(this._cartDesc||0)),bruto);
     const fac=bruto>0?(bruto-desc)/bruto:1; sub*=fac; iva*=fac;
     this._sub=sub; this._iva=iva; this._desc=desc;
@@ -1021,7 +1031,7 @@ const App={
   },
   async pedGuardar(){ if(this._savingPedido) return; const cart=this._cart||{}, prods=this._prods||[], items=[]; const fp=this._cartFP||'Efectivo', esTar=/tarjeta/i.test(fp); let sub=0, iva=0, bruto=0;
     for(const id in cart){ const q=cart[id], p=prods.find(x=>x.id===id); if(!p)continue; const line=(+p.precio||0)*q; bruto+=line; items.push({producto_id:id,nombre:p.nombre,qty:q,precio:+p.precio||0});
-      if(esTar){ const base=line/(1+(+p.iva_pct||0)/100); sub+=base; iva+=line-base; } else sub+=line; }
+      if(esTar||this._cartDoc==='factura'){ const base=line/(1+this._pctImp(p)/100); sub+=base; iva+=line-base; } else sub+=line; }
     if(!items.length)return; const cli=(this._cartCli||'').trim(), tel=(this._cartTel||'').trim(), dom=+(this._cartDom||0);
     /* El celular manda. Si NO está en la base, se le confirma a la cajera antes
        de abrir ficha nueva: así no se cuelan clientes repetidos ni mal pegados. */
@@ -1040,7 +1050,8 @@ const App={
         depto:String(f.depto||'').trim(),direccion:(this._cartDir||'').trim(),barrio,telefono:tel,regimen:f.regimen||(jur?'48':'49'),resp:f.resp||'R-99-PN'};
       const falta=[!fiscal.numero&&'número de documento',!fiscal.nombre&&'nombre o razón social',!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(fiscal.correo)&&'correo válido',
         !fiscal.direccion&&'dirección',!fiscal.ciudad&&'municipio',!fiscal.depto&&'departamento'].filter(Boolean);
-      if(falta.length){ alert('Para la FACTURA falta: '+falta.join(', ')+'.\n\nSi no los tiene, genera el pedido como Proforma.'); return; } }
+      if(falta.length){ alert('Para la FACTURA falta: '+falta.join(', ')+'.\n\nSi no los tiene, genera el pedido como Proforma.'); return; }
+      fiscal.impuesto=this._cartImp==='impoconsumo'?'impoconsumo':'iva'; if(fiscal.impuesto==='impoconsumo') fiscal.impoconsumo_pct=this.IMPOCONSUMO_PCT; }
     const desc=Math.min(Math.max(0,+(this._cartDesc||0)),bruto);
     const fac=bruto>0?(bruto-desc)/bruto:1; sub*=fac; iva*=fac;
     const total=bruto-desc+dom;
@@ -1073,7 +1084,7 @@ const App={
       if(dom>0) await this._sumarDomicilio(dom,fp);
       const resCli=await this._guardarClientePedido(cli,tel,barrio,fiscal)||{}; const nuevoCli=resCli.nuevo||'';
       if(barrio) await this._guardarBarrio(barrio);
-      this._cart={}; this._cartCli=''; this._cartTel=''; this._cartDom=0; this._cartDesc=0; this._cartBar=''; this._cartFis={}; this._cartDoc='proforma';
+      this._cart={}; this._cartCli=''; this._cartTel=''; this._cartDom=0; this._cartDesc=0; this._cartBar=''; this._cartFis={}; this._cartDoc='proforma'; this._cartImp='iva';
       this._cartDir=''; this._cartPromo=false; this._cartTipo='comunidad'; this._cartHallado='';
       
       toast('Pedido generado'); await this.vPedidos();
