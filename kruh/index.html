@@ -133,7 +133,7 @@ function cerrar(){ $('modal-host').innerHTML=''; }
 
 const App={
   cerrar,
-  TABS:[['dashboard','📊 Dashboard'],['recetas','🥖 Recetas'],['proveedores','🚚 Proveedores'],['materiaprima','🛒 Compras'],['inventario','📦 Inventario'],['pedidos','📋 Pedidos'],['marketing','📣 Marketing'],['presupuestos','🎯 Presupuestos'],['ventas','💰 Ventas'],['gastos','🧾 Gastos'],['usuarios','👤 Usuarios'],['precios','💲 Precios'],['asistente','💬 Milena']],
+  TABS:[['dashboard','📊 Dashboard'],['recetas','🥖 Recetas'],['proveedores','🚚 Proveedores'],['materiaprima','🛒 Compras'],['inventario','📦 Inventario'],['pedidos','📋 Pedidos'],['marketing','📣 Marketing'],['presupuestos','🎯 Presupuestos'],['ventas','💰 Ventas'],['gastos','🧾 Gastos'],['usuarios','👤 Usuarios'],['precios','💲 Precios']],
   view:'dashboard',
   _savingPedido:false,
   MESNOM:['','Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'],
@@ -460,7 +460,7 @@ const App={
   /* Milena: los chats de WhatsApp de la pauta. La pantalla es compartida (assets/asistente.js)
      y solo toca las tablas kruh_wa_*. El guion lo editan admin y gerencia.
      La pestana se llama 'asistente' y no por el nombre: si la asistente cambia de nombre, solo se toca nombre:'…'. */
-  vAsistente(){ Asistente.vista($('main'),{prefijo:'kruh',nombre:'Milena',marca:'Kruh',guion:this.puedeGestionar}); },
+  vAsistente(){ this.go?this.go('dashboard'):this.vDashboard(); },   // 14 dic 2026: Milena se quitó de Kruh
   set(h){ const m=$('main'); m.className=''; m.style.cssText=''; m.innerHTML=h; },
   loading(){ $('main').className='spin'; $('main').innerHTML='<div style="text-align:center;padding:40px;color:var(--mut)">Cargando…</div>'; },
 
@@ -3532,7 +3532,7 @@ const App={
     const [us,pm]=await Promise.all([GET('kruh_usuarios?order=creado_en&limit=200'),GET('kruh_permisos?limit=50')]);
     this._us=us; this._ase=ase||[]; this._permisos={}; pm.forEach(p=>this._permisos[p.rol]=p.tabs||[]);
     const abierta=(ase||[]).find(a=>a.inicio&&!a.fin);
-    const MODS=[['dashboard','📊 Dashboard'],['recetas','🥖 Recetas'],['pedidos','📋 Pedidos'],['crm','📇 CRM'],['marketing','📣 Marketing'],['proveedores','🚚 Proveedores'],['materiaprima','🛒 Compras'],['inventario','📦 Inventario'],['presupuestos','🎯 Presupuestos'],['ventas','💰 Ventas'],['gastos','🧾 Gastos'],['asistente','💬 Milena']];
+    const MODS=[['dashboard','📊 Dashboard'],['recetas','🥖 Recetas'],['pedidos','📋 Pedidos'],['crm','📇 CRM'],['marketing','📣 Marketing'],['proveedores','🚚 Proveedores'],['materiaprima','🛒 Compras'],['inventario','📦 Inventario'],['presupuestos','🎯 Presupuestos'],['ventas','💰 Ventas'],['gastos','🧾 Gastos']];
     const RMAT=['cajera','panadero','bodeguero','chef'];
     this.set(`<h1>Usuarios y permisos</h1><div class="sub">Cada persona con su clave y rol · y qué pestaña ve cada rol</div>
       ${this._aseBloque(ase,abierta)}
@@ -3676,15 +3676,4 @@ const App={
 window.addEventListener('DOMContentLoaded',()=>App.init());
 </script>
 
-<!-- Bloc de notas: los pendientes de José en esta app. Solo aparece para él. -->
-<script src="../assets/notas.js?v=20260902-equipo"></script>
-<script>try{Notas.montar('kruh',function(){return App.rol==='admin'})}catch(e){}</script>
-
-<!-- Horas: el tiempo que NC le trabaja a este negocio. Va a nc_hora, la misma tabla
-     de todas las apps, y el Centro de Mando lo suma sin registrar dos veces. -->
-<!-- Milena: la pantalla de chats de WhatsApp. Compartida: otro negocio la monta con su prefijo. -->
-<script src="../assets/asistente.js?v=20260913a"></script>
-
-<script src="../assets/horas.js"></script>
-<script>try{var okK=function(){return App.rol==='admin'};
-Horas.montar('kruh','Kruh',okK);}catch(e){}</script>
+<!-- 14 dic 2026 (José): se quitaron de Kruh el bloc de Notas, Horas y Milena (chats de WhatsApp). Los datos siguen en la base. -->
