@@ -38,7 +38,7 @@ body.emb header{display:none}body.emb #login{margin:30px auto}body.emb{padding-b
 <div class="wrap">
 <div class="tabs" id="modo" style="grid-template-columns:repeat(3,1fr)"></div>
 <div class="tabs" id="tabs"></div>
-<div class="row"><input id="q" type="search" placeholder="Buscar cliente o celular…"><select id="env" style="max-width:230px"><option value="">Todos (enviados o no)</option><option value="ok">Contactables: sin envío o más de 15 días</option><option value="rec">Enviados hace 15 días o menos</option></select><select id="ord" style="max-width:200px"><option value="mayor">Mayor a menor compra</option><option value="dias">Más días sin comprar</option><option value="proxima">Próxima compra</option></select></div>
+<div class="row"><input id="q" type="search" placeholder="Buscar cliente o celular…"><select id="env" style="max-width:230px"><option value="">Todos (enviados o no)</option><option value="ok">Contactables: sin envío o más de 15 días</option><option value="nr">No respondieron (esperando 15 días)</option><option value="rec">Enviados hace 15 días o menos</option></select><select id="ord" style="max-width:200px"><option value="mayor">Mayor a menor compra</option><option value="dias">Más días sin comprar</option><option value="proxima">Próxima compra</option></select></div>
 <div class="grid" id="lista"></div>
 </div></div>
 <script>
@@ -65,11 +65,16 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const m=n=>'$'+Math.round(n).toLocaleString('es-CO');
 async function rpc(fn,args){const r=await fetch(URL_+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(args)});if(!r.ok)throw new Error(r.status);const t=await r.text();return t?JSON.parse(t):null}
 const CAJ={ya:['TOCA YA','Deberían comprar YA'],q15:['Toca en 15 días','Compran en 15 días'],aun:['Aún no toca','Aún no les toca'],riesgo:['Tocó hace rato (en riesgo)','En riesgo (no vuelven)'],rep:[null,'Ya repusieron'],todos:[null,'Todos'],perd:[null,'Perdidos']};
-const contactable=p=>!p.veces_enviado||p.dias_enviado>15;
+/* 15 dic 2026 (José): «📝 Nota» y «🔕 No respondió». Si no respondió, no se le vuelve a escribir en 15 días (tabla nc_recompra_seguimiento, sirve para todas las empresas). */
+const NEG='gp',HOY=new Date().toLocaleDateString('en-CA',{timeZone:'America/Bogota'});let S={};
+const seg=p=>S[p.empresa]||null;
+const enEspera=p=>{const x=seg(p);return !!(x&&x.volver_en&&x.volver_en>HOY)};
+const fechaC=d=>d?new Date(d+'T12:00:00').toLocaleDateString('es-CO',{day:'numeric',month:'short'}):'';
+const contactable=p=>(!p.veces_enviado||p.dias_enviado>15)&&!enEspera(p);
 const enM=(p,k)=>p.tipo==='muestra'&&(k==='perd'?p.perdido:!p.perdido&&p.dias_muestra>=FR[k][1][0]&&p.dias_muestra<FR[k][1][1]);
 const en=(p,k)=>p.tipo==='muestra'?false:k==='perd'?p.perdido:p.perdido?false:k==='rep'?p.compras>=2:k==='todos'?true:p.estado===CAJ[k][0];
 const enC=(p,k)=>k==='perd'?p.perdido:!p.perdido&&p.dias>=FRC[k][1][0]&&p.dias<FRC[k][1][1];
-async function cargar(d){[D,C]=await Promise.all([rpc('gr_lista',{p_clave:d}),rpc('gr_cotizaciones',{p_clave:d}).catch(()=>[])]);prepararCot()}
+async function cargar(d){let s;[D,C,s]=await Promise.all([rpc('gr_lista',{p_clave:d}),rpc('gr_cotizaciones',{p_clave:d}).catch(()=>[]),rpc('nc_rec_seguimiento',{p_negocio:NEG,p_clave:d}).catch(()=>[])]);S={};(s||[]).forEach(x=>S[x.cliente]=x);prepararCot()}
 async function entrar(c){const d=c.trim();$('err').textContent='';
   try{await cargar(d);clave=d;try{localStorage.gr_clave=d}catch(e){}$('login').hidden=true;$('app').hidden=false;pintar()}
   catch(e){try{localStorage.removeItem('gr_clave')}catch(_){}$('err').textContent='Ese celular no tiene acceso'}}
@@ -84,7 +89,7 @@ function pintar(){
   const q=$('q').value.toLowerCase().trim(),o=$('ord').value;
   const ev=$('env').value;
   const base=modo==='cot'?C:DD;
-  let L=base.filter(p=>(modo==='ped'?en(p,cajon):modo==='mue'?enM(p,cajonM):enC(p,cajonC))&&(!q||(p.empresa+' '+(p.contacto||'')+' '+(p.folio||'')+' '+(p.celular||'')).toLowerCase().includes(q))&&(!ev||(ev==='ok')===contactable(p)));
+  let L=base.filter(p=>(modo==='ped'?en(p,cajon):modo==='mue'?enM(p,cajonM):enC(p,cajonC))&&(!q||(p.empresa+' '+(p.contacto||'')+' '+(p.folio||'')+' '+(p.celular||'')).toLowerCase().includes(q))&&(!ev||(ev==='nr'?enEspera(p):(ev==='ok')===contactable(p))));
   L.sort((a,b)=>modo==='cot'?(o==='dias'?b.dias-a.dias:b.total-a.total):modo==='mue'?b.dias_muestra-a.dias_muestra:o==='dias'?b.dias_sin-a.dias_sin:o==='proxima'?a.proxima.localeCompare(b.proxima):b.total-a.total);
   $('lista').innerHTML=L.map(card).join('')||'<p class="mu">Nada aquí</p>'}
 function card(p){const cel=(p.celular||'').replace(/\D/g,''),est=p.estado||'',cls=est==='TOCA YA'?'y':est.startsWith('Tocó')?'r':est.startsWith('Toca en')?'o':'';
@@ -95,10 +100,11 @@ function card(p){const cel=(p.celular||'').replace(/\D/g,''),est=p.estado||'',cl
   return `<div class="card${esteMes(p)?' mes':''}${hecho?' hecho':''}" data-r="${p.rank}"><div class="info"><h3><span class="n">${esCot?'📝':'#'+p.rank}</span>${esc(p.empresa)}${esCot&&p.contacto&&normN(p.contacto)!==normN(p.empresa)?` <span class="mu" style="font-weight:400">· ${esc(p.contacto)}</span>`:''}</h3>
   <div class="mu">${esCot?`<b>${m(p.total)}</b> · cotización ${esc(p.folio)} del ${esc(p.fecha)} (hace ${p.dias} días)${p.lista?' · '+esc(p.lista):''}`:p.tipo==='muestra'?`Muestra enviada ${esc(p.fecha_muestra)} (hace ${p.dias_muestra} días)${p.total>0?' · '+m(p.total):''}`:`<b>${m(p.total)}</b> · ${p.compras} compra${p.compras>1?'s':''} · última ${esc(p.ultima)} (${p.dias_sin} días) · ciclo ${p.ciclo} d`}</div>
   <div>${esteMes(p)?'<span class="pill m">Compró este mes</span>':''}${esCot?`<span class="pill ${p.dias>=30?'r':p.dias>=15?'o':p.dias>=7?'y':''}">${franjaC(p.dias)}</span>`:p.tipo==='muestra'?`<span class="pill ${p.dias_muestra>=45?'r':p.dias_muestra>=30?'o':p.dias_muestra>=10?'y':''}">${franjaDe(p.dias_muestra)}</span>`:`<span class="pill ${cls}">${esc(p.estado)}</span><span class="pill">próxima ${esc(p.proxima)}</span>`}${p.veces_enviado?`<span class="pill ${contactable(p)?'y':'o'}">Enviado ${esc(p.enviado)} (hace ${p.dias_enviado} d${p.veces_enviado>1?' · '+p.veces_enviado+' veces':''})</span>`:'<span class="pill">Sin enviar</span>'}</div>
+  ${(()=>{const x=seg(p);if(!x)return '';return (x.no_resp_en?`<div><span class="pill ${enEspera(p)?'o':''}">🔕 No respondió ${esc(fechaC(x.no_resp_en))}${x.veces_no_resp>1?' ('+x.veces_no_resp+' veces)':''}${enEspera(p)?' · volver a escribir el '+esc(fechaC(x.volver_en)):''}</span></div>`:'')+(x.nota?`<div class="mu" style="background:#fffbea;border-left:3px solid #e0b020;padding:4px 8px;border-radius:4px">📝 ${esc(x.nota)} <small>(${esc(fechaC(x.nota_en))}${x.notas>1?' · '+x.notas+' notas':''})</small></div>`:'')})()}
   ${p.perdido?`<div class="mu"><span class="pill r">PERDIDO</span>${esc(p.motivo)}</div>`:''}${esCot&&p.productos?`<div class="mu">${esc(p.productos)}</div>`:p.ultimo_pedido?`<div class="mu">${esc(p.ultimo_pedido)}</div>`:''}
   ${hecho?`<div class="tel off">📞 ${telBonito}<small>ya se le escribió hoy</small></div>`:cel?`<button class="tel" data-c="${cel}" title="Tocar para copiar">📞 ${telBonito}<small>tocar para copiar</small></button>`:'<span class="pill r">SIN CELULAR</span>'}
   ${hecho?'<div class="msg ok">✓ Mensaje enviado hoy. Esta tarjeta queda cerrada hasta mañana.</div>':`<div class="msg">${esc(p.mensaje)}</div>`}</div>
-  <div class="acc">${hecho?'<button class="ok" disabled>✓ Enviado hoy</button>':'<button class="s" data-m="1">📋 Copiar mensaje</button><button class="g" data-e="1">📤 Enviado</button>'}<button class="${p.perdido?'g':'r'} pd" data-p="1" style="${p.perdido?'':'background:var(--rj)'}">${p.perdido?'↩ Recuperar':'🚫 Perdido'}</button></div></div>`}
+  <div class="acc">${hecho?'<button class="ok" disabled>✓ Enviado hoy</button>':'<button class="s" data-m="1">📋 Copiar mensaje</button><button class="g" data-e="1">📤 Enviado</button>'}<button class="s" data-n="1">📝 Nota</button><button class="s" data-x="1">${enEspera(p)?'↩ Sí respondió':'🔕 No respondió'}</button><button class="${p.perdido?'g':'r'} pd" data-p="1" style="${p.perdido?'':'background:var(--rj)'}">${p.perdido?'↩ Recuperar':'🚫 Perdido'}</button></div></div>`}
 function aviso(t){let a=$('aviso');if(!a){a=document.createElement('div');a.id='aviso';document.body.appendChild(a)}a.textContent=t;a.className='on';clearTimeout(aviso.t);aviso.t=setTimeout(()=>a.className='',1800)}
 async function marcar(p){let mot='';
   if(!p.perdido){mot=prompt('Marcar como PERDIDO: '+p.empresa+' - Motivo (opcional):','');if(mot===null)return}
@@ -109,12 +115,16 @@ async function enviar(p,si){
   if(si&&p.veces_enviado&&p.dias_enviado===0)return;   // ya quedó marcado hoy: no se duplica
   if(!si&&!confirm('¿Deshacer el último envío a '+p.empresa+'?'))return;
   try{await rpc('gr_enviado',{p_clave:clave,p_empresa:p.empresa,p_enviado:si});await cargar(clave);pintar();if(si)aviso('✓ '+p.empresa+' marcado como enviado hoy')}catch(e){alert('No se guardó, revisa la señal')}}
+async function nota(p){const t=prompt('Nota para '+p.empresa+':','');if(t===null||!t.trim())return;
+  try{await rpc('nc_rec_marcar',{p_negocio:NEG,p_clave:clave,p_cliente:p.empresa,p_tipo:'nota',p_texto:t.trim()});await cargar(clave);pintar();aviso('✓ Nota guardada')}catch(e){alert('No se guardó, revisa la señal')}}
+async function noResp(p){const des=enEspera(p);if(des&&!confirm('¿Quitar «No respondió» a '+p.empresa+'?'))return;
+  try{await rpc('nc_rec_marcar',{p_negocio:NEG,p_clave:clave,p_cliente:p.empresa,p_tipo:des?'deshacer_no_respondio':'no_respondio',p_dias:15});await cargar(clave);pintar();aviso(des?'✓ Vuelve a la lista':'✓ '+p.empresa+': no respondió · se le vuelve a escribir en 15 días')}catch(e){alert('No se guardó, revisa la señal')}}
 async function copiar(t,b){try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove()}const x=b.innerHTML;b.textContent='✓ Copiado';setTimeout(()=>b.innerHTML=x,1200)}
 $('ent').onclick=()=>entrar($('cl').value);$('cl').onkeydown=e=>{if(e.key==='Enter')entrar($('cl').value)};
 $('tabs').onclick=e=>{const b=e.target.closest('.tab');if(b){if(modo==='ped')cajon=b.dataset.k;else if(modo==='mue')cajonM=b.dataset.k;else cajonC=b.dataset.k;pintar()}};
 $('modo').onclick=e=>{const b=e.target.closest('.tab');if(b){modo=b.dataset.modo;pintar()}};
 $('q').oninput=$('ord').onchange=$('env').onchange=pintar;
-$('lista').onclick=e=>{const b=e.target.closest('button');if(!b)return;const r=b.closest('.card').dataset.r;const p=D.find(x=>String(x.rank)===r)||C.find(x=>x.rank===r);if(!p)return;if(b.dataset.c)copiar(b.dataset.c,b);if(b.dataset.m)copiar(p.mensaje,b);if(b.dataset.p)marcar(p);if(b.dataset.e)enviar(p,true);if(b.dataset.u)enviar(p,false)};
+$('lista').onclick=e=>{const b=e.target.closest('button');if(!b)return;const r=b.closest('.card').dataset.r;const p=D.find(x=>String(x.rank)===r)||C.find(x=>x.rank===r);if(!p)return;if(b.dataset.c)copiar(b.dataset.c,b);if(b.dataset.m)copiar(p.mensaje,b);if(b.dataset.p)marcar(p);if(b.dataset.n)nota(p);if(b.dataset.x)noResp(p);if(b.dataset.e)enviar(p,true);if(b.dataset.u)enviar(p,false)};
 try{if(localStorage.gr_clave)entrar(localStorage.gr_clave)}catch(e){}
 
 /* 9 nov 2026 · dentro de Creador (Bruno › Recompra) se ve incrustada: sin la franja azul y avisando su alto para que el marco no tenga barra propia */
