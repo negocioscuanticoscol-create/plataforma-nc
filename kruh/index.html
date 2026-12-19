@@ -693,7 +693,7 @@ const App={
     for(const id in cart){ const q=cart[id], p=prods.find(x=>x.id===id); if(!p)continue; const line=(+p.precio||0)*q; bruto+=line; nItems+=q;
       if(esTar||this._cartDoc==='factura'){ const base=line/(1+this._pctImp(p)/100); sub+=base; iva+=line-base; } else sub+=line; }
     const dom=+(this._cartDom||0);
-    const desc=Math.min(Math.max(0,+(this._cartDesc||0)),bruto);   // el descuento no puede pasarse del bruto
+    const desc=this._descPesos(bruto);   // el descuento no puede pasarse del bruto
     const fac=bruto>0?(bruto-desc)/bruto:1; sub*=fac; iva*=fac;    // el descuento baja base e IVA a prorrata
     this._sub=sub; this._iva=iva; this._desc=desc;
     const total=bruto-desc+dom;   // el precio YA incluye IVA: total igual; con tarjeta se desglosa la base+IVA
@@ -748,7 +748,7 @@ const App={
                 <span style="width:74px;text-align:right">${money((+p.precio||0)*q)}</span></div>`;}).join('')
               :'<div class="dim" style="text-align:center;padding:6px 0">Sin productos aún</div>'}
             <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);margin-top:5px;padding-top:5px"><span class="dim">${(esTar||this._cartDoc==='factura')?'Base (sin '+(this._impNom()==='IVA'?'IVA':'impoconsumo')+')':'Subtotal'}</span><b id="pd_sub">${money(sub)}</b></div>
-            <div class="row" style="justify-content:space-between;align-items:center"><span class="dim">Descuento</span><input id="pd_desc" type="number" placeholder="0" value="${this._cartDesc||''}" oninput="App.descSet(this.value)" style="width:92px;text-align:right;padding:5px 8px;color:var(--bad)"></div>
+            <div class="row" style="justify-content:space-between;align-items:center"><span class="dim">Descuento</span><span style="display:flex;gap:4px;align-items:center">${['%','$'].map((t,i)=>`<button type="button" id="pd_dt${i}" aria-label="Descuento en ${i?'pesos':'porcentaje'}" aria-pressed="${(this._cartDT||'%')===t}" style="${this._descBtn(t)}" onclick="App.descTipo('${t}')">${t}</button>`).join('')}<input id="pd_desc" type="text" inputmode="decimal" autocomplete="off" aria-label="Descuento" placeholder="0" value="${this._cartDesc||''}" oninput="App.descSet(this.value)" style="width:66px;text-align:right;padding:5px 6px;color:var(--bad)"></span></div>
             <div class="row" id="pd_dline" style="justify-content:space-between;font-size:11.5px;color:var(--bad);${desc>0?'':'display:none'}"><span>− descuento</span><span id="pd_dval">−${money(desc)}</span></div>
             ${(esTar||this._cartDoc==='factura')?`<div class="row" style="justify-content:space-between"><span class="dim">${this._impNom()}</span><span id="pd_iva">${money(iva)}</span></div>`:''}
             <div class="row" style="justify-content:space-between;align-items:center"><span class="dim">Domicilio</span><input id="pd_dom" type="number" placeholder="0" value="${this._cartDom||''}" oninput="App.domSet(this.value)" style="width:92px;text-align:right;padding:5px 8px"></div>
@@ -762,7 +762,7 @@ const App={
     this._pintaHallado();   // el semáforo del teléfono sobrevive al repintado
   },
   /* Vaciar deja la cuenta como recien abierta: productos, totales y datos del cliente */
-  vaciarCuenta(){ this._cart={}; this._cartDom=0; this._cartDesc=0;
+  vaciarCuenta(){ this._cart={}; this._cartDom=0; this._cartDesc=''; this._cartDT='%';
     this._cartCli=''; this._cartTel=''; this._cartDir=''; this._cartPromo=false;
     this._cartTipo='comunidad'; this._cartHallado=''; this._cartBar=''; this._cartDoc='proforma'; this._cartFis={}; this._cartImp='iva';
     this._pedPaint(); toast('Cuenta vaciada'); },
@@ -907,8 +907,7 @@ const App={
         col='var(--acc)';
       }
     }
-    e.innerHTML=html; e.style.color=col; e.style.display=html?'block':'none';
-    e.style.color=/^⚠️/.test(h)?'var(--warn)':(/^✓/.test(h)?'var(--ok)':'var(--acc)'); },
+    e.innerHTML=html; e.style.color=col; e.style.display=html?'block':'none'; },
   /* El 123 es el celular del cliente que no quiere dejar datos. No identifica a
      nadie, as\u00ed que nunca se usa para buscar ni para registrar. */
   TEL_ANONIMO:'123',
@@ -967,21 +966,28 @@ const App={
     if($('pd_dir'))this._cartDir=$('pd_dir').value; if($('pd_promo'))this._cartPromo=$('pd_promo').checked;
     if($('pd_tipo'))this._cartTipo=$('pd_tipo').value; if($('pd_fp'))this._cartFP=$('pd_fp').value;
     if($('pd_pef'))this._cartPef=$('pd_pef').value; if($('pd_pot'))this._cartPot=$('pd_pot').value;
-    if($('pd_dom'))this._cartDom=+$('pd_dom').value||0; if($('pd_desc'))this._cartDesc=+$('pd_desc').value||0; },
+    if($('pd_dom'))this._cartDom=+$('pd_dom').value||0; if($('pd_desc'))this._cartDesc=$('pd_desc').value; },
   cartSet(id,delta){ this._cart=this._cart||{}; this._leerCart();
     const q=(this._cart[id]||0)+delta; if(q<=0)delete this._cart[id]; else this._cart[id]=q; this._pedPaint(); },
   /* cantidad escrita a mano en la cuenta */
   cartQty(id,v){ const q=Math.max(0,Math.round(+v||0)); this._cart=this._cart||{}; this._leerCart();
     if(q<=0)delete this._cart[id]; else this._cart[id]=q; this._pedPaint(); },
   domSet(v){ this._cartDom=+v||0; this._recalc(); },
-  descSet(v){ this._cartDesc=+v||0; this._recalc(); },
+  /* 19 dic 2026 (José): el descuento se escribe en % o en $. Antes la casilla restaba pesos y un 15 descontaba $15. En la base se sigue guardando en pesos. */
+  _descN(){ const t=String(this._cartDesc||''); return this._cartDT==='$'?(+t.replace(/\D/g,'')||0):(parseFloat(t.replace(',','.'))||0); },
+  _descPesos(bruto){ const n=this._descN(); return this._cartDT==='$'?Math.min(n,bruto):Math.round(bruto*Math.min(n,100)/100); },
+  _descBtn(t){ const on=(this._cartDT||'%')===t; return 'padding:4px 8px;border-radius:5px;font-weight:600;cursor:pointer;border:1px solid '+(on?'#1b2440':'#94a3b8')+';background:'+(on?'#1b2440':'#fff')+';color:'+(on?'#fff':'#1b2440'); },
+  _descPinta(){ ['%','$'].forEach((t,i)=>{ const b=$('pd_dt'+i); if(b){ b.style.cssText=this._descBtn(t); b.setAttribute('aria-pressed',(this._cartDT||'%')===t); } }); },
+  descTipo(t){ this._cartDT=t; this._cartDesc=''; const e=$('pd_desc'); if(e){ e.value=''; e.focus(); } this._descPinta(); this._recalc(); },
+  descSet(v){ v=String(v).replace(/[^\d.,]/g,''); if(this._cartDT!=='$'&&(/^\d{1,3}(\.\d{3})+$/.test(v)||parseFloat(v.replace(',','.'))>100)) this._cartDT='$';
+    this._cartDesc=v; const e=$('pd_desc'); if(e&&e.value!==v)e.value=v; this._descPinta(); this._recalc(); },
   /* recalcula la cuenta sin repintar, para no perder el cursor */
   _recalc(){ const prods=this._prods||[], cart=this._cart||{};
     const esTar=/tarjeta/i.test(this._cartFP||'Efectivo');
     let sub=0, iva=0, bruto=0;
     for(const id in cart){ const q=cart[id], p=prods.find(x=>x.id===id); if(!p)continue; const line=(+p.precio||0)*q; bruto+=line;
       if(esTar||this._cartDoc==='factura'){ const base=line/(1+this._pctImp(p)/100); sub+=base; iva+=line-base; } else sub+=line; }
-    const dom=+(this._cartDom||0), desc=Math.min(Math.max(0,+(this._cartDesc||0)),bruto);
+    const dom=+(this._cartDom||0), desc=this._descPesos(bruto);
     const fac=bruto>0?(bruto-desc)/bruto:1; sub*=fac; iva*=fac;
     this._sub=sub; this._iva=iva; this._desc=desc;
     if($('pd_sub'))$('pd_sub').textContent=money(sub);
@@ -1031,9 +1037,10 @@ const App={
         !fiscal.direccion&&'dirección',!fiscal.ciudad&&'municipio',!fiscal.depto&&'departamento'].filter(Boolean);
       if(falta.length){ alert('Para la FACTURA falta: '+falta.join(', ')+'.\n\nSi no los tiene, genera el pedido como Proforma.'); return; }
       fiscal.impuesto=this._cartImp==='impoconsumo'?'impoconsumo':'iva'; if(fiscal.impuesto==='impoconsumo') fiscal.impoconsumo_pct=this.IMPOCONSUMO_PCT; }
-    const desc=Math.min(Math.max(0,+(this._cartDesc||0)),bruto);
+    const desc=this._descPesos(bruto);
     const fac=bruto>0?(bruto-desc)/bruto:1; sub*=fac; iva*=fac;
     const total=bruto-desc+dom;
+    if(desc>0&&desc<=100&&this._cartDT==='$'&&!confirm('El descuento quedó en '+money(desc)+' pesos, no en porcentaje.\n\nAceptar: guardar así.\nCancelar: volver y cambiarlo a %.')) return;
     this._savingPedido=true; const btn=$('pd_save'); if(btn){ btn.disabled=true; btn.textContent='Guardando…'; btn.style.opacity='.5'; }
     try{
       const pef=this._num(this._cartPef), pot=this._num(this._cartPot);
@@ -1063,7 +1070,7 @@ const App={
       if(dom>0) await this._sumarDomicilio(dom,fp);
       const resCli=await this._guardarClientePedido(cli,tel,barrio,fiscal)||{}; const nuevoCli=resCli.nuevo||'';
       if(barrio) await this._guardarBarrio(barrio);
-      this._cart={}; this._cartCli=''; this._cartTel=''; this._cartDom=0; this._cartDesc=0; this._cartBar=''; this._cartFis={}; this._cartDoc='proforma'; this._cartImp='iva';
+      this._cart={}; this._cartCli=''; this._cartTel=''; this._cartDom=0; this._cartDesc=''; this._cartDT='%'; this._cartBar=''; this._cartFis={}; this._cartDoc='proforma'; this._cartImp='iva';
       this._cartDir=''; this._cartPromo=false; this._cartTipo='comunidad'; this._cartHallado='';
       
       toast('Pedido generado'); await this.vPedidos();
