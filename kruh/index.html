@@ -179,32 +179,25 @@ const App={
   /* ===================== DASHBOARD ===================== */
   async vDashboard(){
     this.loading();
-    const [meses,leads,ventas,peds,recs,gastos]=await Promise.all([GET('kruh_dashboard?order=orden&limit=24'),GET('kruh_leads?select=creado_en&limit=5000'),GETALL('kruh_ventas?select=monto,creado_en,producto&limit=8000'),GETALL('kruh_pedidos?select=items,creado_en&limit=3000'),GET('kruh_recetas?select=producto_id,cantidad,costo_unit&limit=5000'),GET('kruh_gastos?select=monto,fecha,creado_en,rubro,proveedor,concepto&limit=5000')]);
-    this._dashRaw={peds,gastos};   // 11 dic 2026: para el detalle de costos y gastos de cada mes
+    const [meses,leads,ventas,gastos]=await Promise.all([GET('kruh_dashboard?order=orden&limit=24'),GET('kruh_leads?select=creado_en&limit=5000'),GETALL('kruh_ventas?select=monto,creado_en,producto&limit=8000'),GETALL('kruh_gastos?select=monto,fecha,creado_en,rubro,proveedor,concepto&order=id')]);
+    this._dashRaw={gastos};   // para el detalle de compras y gastos de cada mes
     const now=new Date(), cm=now.getMonth()+1, mesIni=new Date(now.getFullYear(),now.getMonth(),1), mesNom=this.MESNOM[cm]||'';
     // del mes en curso hacia atrás; los meses futuros quedan de últimas
     const rango=m=>{ const o=+m.orden||99; return o<=cm?o:o-1000; };
     meses.sort((a,b)=>rango(b)-rango(a));
     this._dash=meses;
-    const costoProd={}; recs.forEach(r=>{costoProd[r.producto_id]=(costoProd[r.producto_id]||0)+(+r.cantidad||0)*(+r.costo_unit||0);});
-    this._dashRaw.costoProd=costoProd;
     // ventas reales de CADA mes del año en curso: el Dashboard nunca queda desactualizado
     const ventasPorMes={};
     ventas.forEach(v=>{ const d=new Date(v.creado_en); if(isNaN(d)||d.getFullYear()!==now.getFullYear())return;
       ventasPorMes[d.getMonth()+1]=(ventasPorMes[d.getMonth()+1]||0)+(+v.monto||0); });
     const ventasReales=m=>{ const i=this.MESNOM.findIndex(x=>x&&m&&x.toLowerCase()===String(m).toLowerCase()); return i>0?(ventasPorMes[i]||0):0; };
     const liveVentas=ventas.filter(v=>new Date(v.creado_en)>=mesIni).reduce((a,v)=>a+(+v.monto||0),0);
-    let liveCosto=0; peds.forEach(p=>{ if(new Date(p.creado_en)<mesIni)return; (p.items||[]).forEach(it=>{liveCosto+=(+it.qty||0)*(costoProd[it.producto_id]||0);}); });
-    /* (24 nov 2026) Costo y gastos reales de CADA mes del año, igual que las ventas: antes los meses viejos
-       salían con utilidad neta = ventas porque kruh_dashboard tiene costo y gastos en 0. El costo sale de los
-       pedidos del mes por la receta de hoy; los gastos, de la pestaña Gastos. */
+    /* 18 dic 2026 (José): el costo del mes son las COMPRAS de ese mes (materia prima, empaques, etiquetas y aseo, registradas en Gastos),
+       no las recetas: casi ningún producto tiene receta y el costo salía en cero. Los demás rubros van en Gastos; nada se resta dos veces. */
     const costoPorMes={}, gastoPorMes={};
-    peds.forEach(p=>{ const d=new Date(p.creado_en); if(isNaN(d)||d.getFullYear()!==now.getFullYear())return;
-      let c=0; (p.items||[]).forEach(it=>{c+=(+it.qty||0)*(costoProd[it.producto_id]||0);}); costoPorMes[d.getMonth()+1]=(costoPorMes[d.getMonth()+1]||0)+c; });
-    /* 11 dic 2026 (José): las COMPRAS (materia prima, empaques, etiquetas, aseo) no se restan como gasto: ya entran por el costo de las
-       recetas de lo vendido. Antes se restaban dos veces y los meses salían en pérdida. Igual que la pestaña Gastos, que ya las separa. */
-    gastos.forEach(g=>{ if(this._esCompra(g))return; const ym=(g.fecha||g.creado_en||'').slice(0,7); if(ym.slice(0,4)!==String(now.getFullYear()))return;
-      gastoPorMes[+ym.slice(5,7)]=(gastoPorMes[+ym.slice(5,7)]||0)+(+g.monto||0); });
+    gastos.forEach(g=>{ const ym=(g.fecha||g.creado_en||'').slice(0,7); if(ym.slice(0,4)!==String(now.getFullYear()))return;
+      const o=this._esCompra(g)?costoPorMes:gastoPorMes; o[+ym.slice(5,7)]=(o[+ym.slice(5,7)]||0)+(+g.monto||0); });
+    const liveCosto=costoPorMes[cm]||0;
     const idxMes=m=>this.MESNOM.findIndex(x=>x&&m&&x.toLowerCase()===String(m).toLowerCase());
     const costoReal=m=>costoPorMes[idxMes(m)]||0, gastoReal=m=>gastoPorMes[idxMes(m)]||0;
     /* Los meses con ventas en la app entran a la lista aunque nadie los haya agregado a mano (faltaban octubre y noviembre). */
@@ -231,10 +224,10 @@ const App={
     this.set(`<h1>Dashboard</h1><div class="sub">${esc(mesNom)} ${auto?'· <span style="color:var(--ok);font-weight:700">automático con las ventas del mes</span>':'· simulado (al ingresar pedidos se calcula solo)'} · meta ${money(meta)}</div>
       <div class="kpis">
         <div class="kpi dark"><b>${money(ventasM)}</b><span>Ventas del mes</span></div>
-        <div class="kpi"><b>${money(costo)}</b><span>Costo</span></div>
-        <div class="kpi"><b style="color:var(--ok)">${money(ubruta)}</b><span>Utilidad bruta</span></div>
+        <div class="kpi"><b>${money(costo)}</b><span>Compras del mes</span></div>
+        <div class="kpi"><b style="color:var(--ok)">${money(ubruta)}</b><span>Queda después de compras</span></div>
         <div class="kpi"><b style="color:var(--warn)">${money(gastosM)}</b><span>Gastos del mes${manual.cerrado?' 🔒':''}</span></div>
-        <div class="kpi"><b style="color:${uneta>=0?'var(--ok)':'var(--bad)'}">${money(uneta)}</b><span>Utilidad neta</span></div>
+        <div class="kpi"><b style="color:${uneta>=0?'var(--ok)':'var(--bad)'}">${money(uneta)}</b><span>Resultado</span></div>
         <div class="kpi"><b>${registrados}</b><span>Clientes registrados</span></div>
         <div class="kpi"><b style="color:var(--acc)">${nuevosMes}</b><span>Clientes nuevos (mes)</span></div>
       </div>
@@ -318,8 +311,8 @@ const App={
   },
   /* Mes a mes. Se dibuja aparte para poder abrir y cerrar el detalle de días
      sin volver a pedirle nada a la base. */
-  /* 11 dic 2026 (José): resumen de ABRIL a DICIEMBRE en una tabla: ventas − costos − gastos = utilidad, mes por mes y el total.
-     Mismos números de la lista de abajo (gastos sin las compras, que van en el costo). */
+  /* 11 dic 2026 (José): resumen de ABRIL a DICIEMBRE en una tabla: ventas − compras − gastos = resultado, mes por mes y el total.
+     Un mes con ventas pero sin compras ni gastos registrados no muestra resultado ni entra al total: no se sabe cuánto quedó. */
   _dashResumen(){
     const c=this._dashCtx; if(!c) return '';
     const {meses,mesNom,costo,gastosM,vMes,costoReal,gastoReal}=c;
@@ -327,55 +320,44 @@ const App={
     const filas=NOM.slice(3).map(n=>{ const m=(meses||[]).find(x=>String(x.mes||'').toLowerCase()===n)||{mes:n};
       const es=n===String(mesNom||'').toLowerCase();
       const v=vMes(m)||0, cc=es?costo:(costoReal(m.mes)||+m.costo||0), gg=es?gastosM:(m.cerrado?(+m.gastos||0):(gastoReal(m.mes)||+m.gastos||0));
-      return {n,v,cc,gg,u:v-cc-gg,es}; });
-    const T=filas.reduce((a,f)=>({v:a.v+f.v,cc:a.cc+f.cc,gg:a.gg+f.gg,u:a.u+f.u}),{v:0,cc:0,gg:0,u:0});
+      return {n,v,cc,gg,u:v-cc-gg,es,sd:v>0&&!cc&&!gg}; }), sinD=filas.filter(f=>f.sd);
+    const T=filas.filter(f=>!f.sd).reduce((a,f)=>({v:a.v+f.v,cc:a.cc+f.cc,gg:a.gg+f.gg,u:a.u+f.u}),{v:0,cc:0,gg:0,u:0});
     const td=(x,b)=>`<td style="text-align:right;padding:5px 8px;${b?'font-weight:800;':''}">${money(x)}</td>`;
     const tdl=(x,fn)=>`<td style="text-align:right;padding:5px 8px"><a onclick="${fn}" title="Ver el detalle" style="cursor:pointer;color:var(--acc);text-decoration:underline dotted">${money(x)}</a></td>`;
-    return `<h1 style="font-size:18px;margin-top:20px">Abril a diciembre · ventas − costos − gastos</h1>
+    return `<h1 style="font-size:18px;margin-top:20px">Abril a diciembre · ventas − compras − gastos</h1>
       <div class="card" style="overflow-x:auto;padding:8px"><table style="width:100%;border-collapse:collapse;font-size:13px">
-        <thead><tr style="color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.05em"><th style="text-align:left;padding:5px 8px">Mes</th><th style="text-align:right;padding:5px 8px">Ventas</th><th style="text-align:right;padding:5px 8px">− Costos</th><th style="text-align:right;padding:5px 8px">− Gastos</th><th style="text-align:right;padding:5px 8px">= Utilidad</th></tr></thead>
-        <tbody>${filas.map(f=>`<tr style="border-top:1px solid var(--line2)"><td style="padding:5px 8px;text-transform:capitalize">${f.n}${f.es?' <span class="tag np">en vivo</span>':''}</td>${td(f.v)}${tdl(f.cc,"App.dashDetCosto('"+f.n+"')")}${tdl(f.gg,"App.dashDetGasto('"+f.n+"')")}<td style="text-align:right;padding:5px 8px;font-weight:800;color:${f.u>=0?'var(--ok)':'var(--bad)'}">${money(f.u)}</td></tr>`).join('')}
-        <tr style="border-top:2px solid var(--line);background:var(--paper)"><td style="padding:6px 8px;font-weight:800">Total</td>${td(T.v,1)}${td(T.cc,1)}${td(T.gg,1)}<td style="text-align:right;padding:6px 8px;font-weight:800;color:${T.u>=0?'var(--ok)':'var(--bad)'}">${money(T.u)}</td></tr></tbody></table>
-        <div class="hint" style="margin-top:6px">Toca un costo o un gasto para ver de qué está hecho. Costos = lo que cuestan, según las recetas, los ingredientes de lo vendido. Gastos = la pestaña Gastos sin las compras de materia prima, empaques, etiquetas y aseo (esas ya van en el costo).</div></div>`; },
+        <thead><tr style="color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.05em"><th style="text-align:left;padding:5px 8px">Mes</th><th style="text-align:right;padding:5px 8px">Ventas</th><th style="text-align:right;padding:5px 8px">− Compras</th><th style="text-align:right;padding:5px 8px">− Gastos</th><th style="text-align:right;padding:5px 8px">= Resultado</th></tr></thead>
+        <tbody>${filas.map(f=>`<tr style="border-top:1px solid var(--line2)"><td style="padding:5px 8px;text-transform:capitalize">${f.n}${f.es?' <span class="tag np">en vivo</span>':''}</td>${td(f.v)}${tdl(f.cc,"App.dashDetCosto('"+f.n+"')")}${tdl(f.gg,"App.dashDetGasto('"+f.n+"')")}<td style="text-align:right;padding:5px 8px;font-weight:800;color:${f.sd?'var(--mut)':f.u>=0?'var(--ok)':'var(--bad)'}">${f.sd?'sin registro':money(f.u)}</td></tr>`).join('')}
+        <tr style="border-top:2px solid var(--line);background:var(--paper)"><td style="padding:6px 8px;font-weight:800">Total${sinD.length?' desde '+((filas.find(f=>f.v&&!f.sd)||{}).n||''):''}</td>${td(T.v,1)}${td(T.cc,1)}${td(T.gg,1)}<td style="text-align:right;padding:6px 8px;font-weight:800;color:${T.u>=0?'var(--ok)':'var(--bad)'}">${money(T.u)}</td></tr></tbody></table>
+        <div class="hint" style="margin-top:6px">Toca una compra o un gasto para ver de qué está hecho. Compras = materia prima, empaques, etiquetas y aseo registrados en la pestaña Gastos. Gastos = los demás rubros.${sinD.length?' De '+sinD.map(f=>f.n).join(', ')+' no hay compras ni gastos registrados: no entran al total.':''}</div></div>`; },
   _dashMesNum(n){ return ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'].indexOf(String(n).toLowerCase())+1; },
-  /* detalle del COSTO del mes: cada producto vendido × lo que cuesta su receta */
-  dashDetCosto(n){ const R=this._dashRaw||{}, mm=this._dashMesNum(n), y=new Date().getFullYear(), cp=R.costoProd||{}, by={};
-    (R.peds||[]).forEach(p=>{ const d=new Date(p.creado_en); if(isNaN(d)||d.getFullYear()!==y||d.getMonth()+1!==mm)return;
-      (p.items||[]).forEach(it=>{ const k=it.producto_id||it.nombre; const o=by[k]=by[k]||{nombre:it.nombre||'—',qty:0,cu:cp[it.producto_id]||0}; o.qty+=(+it.qty||0); }); });
-    const L=Object.values(by).map(o=>({...o,c:o.qty*o.cu})).sort((a,b)=>b.c-a.c), T=L.reduce((a,o)=>a+o.c,0), sin=L.filter(o=>!o.cu&&o.qty);
-    modal(`<h3 style="font-family:Fraunces,serif;margin-bottom:4px;text-transform:capitalize">Costos de ${esc(n)}</h3>
-      <div class="hint" style="margin-bottom:8px">Lo vendido en el mes × lo que cuesta cada unidad según su receta (precio de Compras de hoy).</div>
-      <div style="max-height:60vh;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="color:var(--mut);font-size:11px"><th style="text-align:left">Producto</th><th style="text-align:right">Vendidos</th><th style="text-align:right">Costo c/u</th><th style="text-align:right">Costo</th></tr></thead><tbody>
-      ${L.map(o=>`<tr style="border-top:1px solid var(--line2)"><td style="padding:4px 0">${esc(o.nombre)}</td><td style="text-align:right">${num(o.qty)}</td><td style="text-align:right;${o.cu?'':'color:var(--bad)'}">${o.cu?money(o.cu):'sin receta'}</td><td style="text-align:right;font-weight:700">${money(o.c)}</td></tr>`).join('')||'<tr><td colspan="4" class="hint">Sin pedidos ese mes.</td></tr>'}
-      <tr style="border-top:2px solid var(--line)"><td style="padding:5px 0;font-weight:800" colspan="3">Total</td><td style="text-align:right;font-weight:800">${money(T)}</td></tr></tbody></table></div>
-      ${sin.length?`<div class="hint" style="margin-top:8px;color:var(--bad)">⚠️ ${sin.length} producto(s) vendidos no tienen receta, así que su costo cuenta en $0: ${sin.map(o=>esc(o.nombre)).join(', ')}.</div>`:''}
-      <button class="btn gh full" style="margin-top:10px" onclick="cerrar()">Cerrar</button>`); },
-  /* detalle de los GASTOS del mes por rubro (sin las compras, que van en el costo), con cada factura */
-  dashDetGasto(n){ const R=this._dashRaw||{}, mm=this._dashMesNum(n), ym=new Date().getFullYear()+'-'+String(mm).padStart(2,'0');
-    const del=(R.gastos||[]).filter(g=>(g.fecha||g.creado_en||'').slice(0,7)===ym), G=del.filter(g=>!this._esCompra(g)), C=del.filter(g=>this._esCompra(g));
+  /* detalle de las COMPRAS del mes, por rubro y con cada factura */
+  dashDetCosto(n){ this.dashDetGasto(n,true); },
+  /* detalle de los GASTOS del mes por rubro con cada factura; con compras=true muestra las compras */
+  dashDetGasto(n,compras){ const R=this._dashRaw||{}, mm=this._dashMesNum(n), ym=new Date().getFullYear()+'-'+String(mm).padStart(2,'0');
+    const del=(R.gastos||[]).filter(g=>(g.fecha||g.creado_en||'').slice(0,7)===ym), G=del.filter(g=>this._esCompra(g)===!!compras);
     const by={}; G.forEach(g=>{ const r=(g.rubro||'Sin rubro').trim(); (by[r]=by[r]||[]).push(g); });
-    const rub=Object.entries(by).map(([r,l])=>({r,l,t:l.reduce((a,g)=>a+(+g.monto||0),0)})).sort((a,b)=>b.t-a.t), T=rub.reduce((a,x)=>a+x.t,0), TC=C.reduce((a,g)=>a+(+g.monto||0),0);
-    modal(`<h3 style="font-family:Fraunces,serif;margin-bottom:4px;text-transform:capitalize">Gastos de ${esc(n)}</h3>
+    const rub=Object.entries(by).map(([r,l])=>({r,l,t:l.reduce((a,g)=>a+(+g.monto||0),0)})).sort((a,b)=>b.t-a.t), T=rub.reduce((a,x)=>a+x.t,0), que=compras?'Compras':'Gastos';
+    modal(`<h3 style="font-family:Fraunces,serif;margin-bottom:4px;text-transform:capitalize">${que} de ${esc(n)}</h3>
       <div class="hint" style="margin-bottom:8px">De la pestaña Gastos, por rubro. Toca un rubro para ver cada factura.</div>
       <div style="max-height:60vh;overflow:auto">${rub.map((x,i)=>`<details style="border-top:1px solid var(--line2);padding:5px 0"><summary style="cursor:pointer;display:flex;justify-content:space-between;font-size:13.5px"><span>${esc(x.r)} <span class="dim">(${x.l.length})</span></span><b>${money(x.t)}</b></summary>
-        ${x.l.sort((a,b)=>(+b.monto||0)-(+a.monto||0)).map(g=>`<div class="row" style="justify-content:space-between;font-size:12.5px;padding:2px 0 2px 12px"><span class="dim">${esc(String(g.fecha||g.creado_en||'').slice(5,10))} · ${esc(g.proveedor||'')}${g.concepto?' · '+esc(g.concepto):''}</span><span>${money(g.monto)}</span></div>`).join('')}</details>`).join('')||'<div class="hint">Sin gastos ese mes.</div>'}
-      <div class="row" style="justify-content:space-between;border-top:2px solid var(--line);padding-top:6px;margin-top:4px;font-weight:800"><span>Total gastos</span><span>${money(T)}</span></div></div>
-      ${TC?`<div class="hint" style="margin-top:8px">No se cuentan aquí ${money(TC)} de compras (materia prima, empaques, etiquetas, aseo): ya van en el costo de las recetas.</div>`:''}
+        ${x.l.sort((a,b)=>(+b.monto||0)-(+a.monto||0)).map(g=>`<div class="row" style="justify-content:space-between;font-size:12.5px;padding:2px 0 2px 12px"><span class="dim">${esc(String(g.fecha||g.creado_en||'').slice(5,10))} · ${esc(g.proveedor||'')}${g.concepto?' · '+esc(g.concepto):''}</span><span>${money(g.monto)}</span></div>`).join('')}</details>`).join('')||`<div class="hint">Sin ${que.toLowerCase()} ese mes.</div>`}
+      <div class="row" style="justify-content:space-between;border-top:2px solid var(--line);padding-top:6px;margin-top:4px;font-weight:800"><span>Total ${que.toLowerCase()}</span><span>${money(T)}</span></div></div>
       <button class="btn gh full" style="margin-top:10px" onclick="cerrar()">Cerrar</button>`); },
   _dashLista(){
     const c=this._dashCtx; if(!c) return '';
     const {meses,mesNom,auto,costo,gastosM,meta,ventasReales,vMes,costoReal,gastoReal}=c, abierto=this._dashMes||'';
     return (meses||[]).map(m=>{
       const es=m.mes&&m.mes.toLowerCase()===mesNom.toLowerCase();
-      /* mes en curso: lo de arriba; meses pasados: costo de sus pedidos y gastos de su pestaña (si el mes está
+      /* mes en curso: lo de arriba; meses pasados: compras y gastos de la pestaña Gastos (si el mes está
          cerrado 🔒 mandan los gastos escritos a mano); si no hay nada registrado, lo que se escribió a mano */
       const v=vMes(m),cc=es?costo:(costoReal(m.mes)||+m.costo||0),gg=es?gastosM:(m.cerrado?(+m.gastos||0):(gastoReal(m.mes)||+m.gastos||0)),nn=v-cc-gg;
       const mt=+m.meta||meta,pct=mt>0?Math.min(100,v/mt*100):0,ab=abierto===m.mes;
       return `<div class="item"${ab?' style="border-color:var(--acc)"':''}><div class="top">
         <div style="cursor:pointer;flex:1" onclick="App.dashMes('${esc(m.mes)}')">
         <div class="nm">${ab?'▾':'▸'} ${esc(m.mes)} ${es&&auto?'<span class="tag np">en vivo</span>':(ventasReales(m.mes)>0?'<span class="tag np">real</span>':'')}${m.cerrado?'<span class="tag">🔒 gastos cerrados</span>':''}</div>
-        <div class="mt">Ventas ${money(v)}${cc?' · costo '+money(cc):''}${gg?' · gastos '+money(gg):''} · meta ${money(mt)}</div>
-        <div class="mt">Utilidad neta <b style="color:${nn>=0?'var(--ok)':'var(--bad)'}">${money(nn)}</b>${es?` · <a onclick="event.stopPropagation();App.dashDetalleMes()" style="color:var(--acc);cursor:pointer;font-weight:700">ver detalle →</a>`:''}</div></div>
+        <div class="mt">Ventas ${money(v)}${cc?' · compras '+money(cc):''}${gg?' · gastos '+money(gg):''} · meta ${money(mt)}</div>
+        <div class="mt">Resultado <b style="color:${v>0&&!cc&&!gg?'var(--mut)':nn>=0?'var(--ok)':'var(--bad)'}">${v>0&&!cc&&!gg?'sin compras ni gastos registrados':money(nn)}</b>${es?` · <a onclick="event.stopPropagation();App.dashDetalleMes()" style="color:var(--acc);cursor:pointer;font-weight:700">ver detalle →</a>`:''}</div></div>
         ${this.esAdmin?`<button class="btn gh sm" onclick="App.dashModal('${esc(m.mes)}')">✎</button>`:''}</div>
         <div class="bar"><i style="width:${pct}%;background:${pct>=100?'var(--ok)':'var(--acc)'}"></i></div>
         ${ab?this._dashDias(m.mes):''}</div>`;}).join('');
@@ -409,7 +391,7 @@ const App={
     modal(`<h3 style="font-family:Fraunces,serif;margin-bottom:8px">${mes?'Editar '+esc(mes):'Nuevo mes'}</h3>
       <label>Mes</label><input id="d_mes" value="${esc(m.mes||'')}" ${mes?'readonly':''} placeholder="Agosto">
       <div class="g3"><div><label>Ventas</label><input id="d_ven" type="number" value="${m.ventas||0}"></div>
-      <div><label>Costo</label><input id="d_cos" type="number" value="${m.costo||0}"></div>
+      <div><label>Compras</label><input id="d_cos" type="number" value="${m.costo||0}"></div>
       <div><label>Meta</label><input id="d_meta" type="number" value="${m.meta||40000000}"></div></div>
       <button class="btn acc full" onclick="App.dashSave('${mes||''}')">Guardar</button>`); },
   async dashSave(mes){ const nombre=$('d_mes').value.trim(); if(!nombre){alert('Mes');return;}
@@ -418,29 +400,26 @@ const App={
     cerrar(); toast('Guardado'); this.vDashboard(); },
   async dashDetalleMes(){
     const now=new Date(), mesIni=new Date(now.getFullYear(),now.getMonth(),1);
-    const [movs,prods,recs,ventas,peds]=await Promise.all([
+    const [movs,prods,ventas,peds]=await Promise.all([
       GETALL('kruh_movimientos?select=producto_id,tipo,cantidad,creado_en&limit=10000'),
       GET('kruh_productos?select=id,nombre&limit=1000'),
-      GET('kruh_recetas?select=producto_id,cantidad,costo_unit&limit=5000'),
       GETALL('kruh_ventas?select=monto,creado_en&limit=8000'),
       GETALL('kruh_pedidos?select=creado_en&limit=3000')]);
     const nombre={}; prods.forEach(p=>nombre[p.id]=p.nombre);
-    const costoU={}; recs.forEach(r=>costoU[r.producto_id]=(costoU[r.producto_id]||0)+(+r.cantidad||0)*(+r.costo_unit||0));
     const prodBy={}; movs.forEach(m=>{ if(m.tipo==='entrada' && new Date(m.creado_en)>=mesIni) prodBy[m.producto_id]=(prodBy[m.producto_id]||0)+(+m.cantidad||0); });
-    const filas=Object.entries(prodBy).map(([id,q])=>({nombre:nombre[id]||'—',q,costo:q*(costoU[id]||0),sinCosto:!(costoU[id]>0)})).sort((a,b)=>b.q-a.q);
-    const totCosto=filas.reduce((a,f)=>a+f.costo,0), sinCosto=filas.filter(f=>f.sinCosto).length;
+    const filas=Object.entries(prodBy).map(([id,q])=>({nombre:nombre[id]||'—',q})).sort((a,b)=>b.q-a.q);
     const ventaMes=ventas.filter(v=>new Date(v.creado_en)>=mesIni).reduce((a,v)=>a+(+v.monto||0),0);
     const nPed=peds.filter(p=>new Date(p.creado_en)>=mesIni).length;
-    const util=ventaMes-totCosto;
+    const X=this._dashCtx||{}, comp=+X.costo||0, gas=+X.gastosM||0, util=ventaMes-comp-gas;
     modal(`<h3 style="font-family:Fraunces,serif;margin-bottom:2px">Detalle del mes</h3><div class="dim" style="font-size:12px;margin-bottom:10px">${esc(this.MESNOM[now.getMonth()+1]||'')}</div>
       <div style="font-weight:700;margin-bottom:4px">🏭 Producido (entró a inventario)</div>
-      ${filas.length?filas.map(f=>`<div class="row" style="justify-content:space-between;font-size:12.5px;padding:3px 0;border-bottom:1px solid var(--line2)"><span>${esc(f.nombre)} <small class="dim">×${num(f.q)}</small></span><span>${f.sinCosto?'<span class="dim">sin costo</span>':money(f.costo)}</span></div>`).join(''):'<div class="dim" style="font-size:12px;padding:4px 0">Nada producido este mes.</div>'}
-      <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);margin-top:5px;padding-top:5px"><b>Costo de producción</b><b>${money(totCosto)}</b></div>
-      ${sinCosto?`<div class="hint" style="color:var(--warn)">${sinCosto} producto(s) sin costo de receta — el costo mostrado es parcial.</div>`:''}
+      ${filas.length?filas.map(f=>`<div class="row" style="justify-content:space-between;font-size:12.5px;padding:3px 0;border-bottom:1px solid var(--line2)"><span>${esc(f.nombre)} </span><b>${num(f.q)}</b></div>`).join(''):'<div class="dim" style="font-size:12px;padding:4px 0">Nada producido este mes.</div>'}
       <div style="font-weight:700;margin:12px 0 4px">💰 Vendido (pedidos generados)</div>
       <div class="row" style="justify-content:space-between"><span class="dim">Pedidos del mes</span><b>${nPed}</b></div>
       <div class="row" style="justify-content:space-between"><span>Venta del mes</span><b style="color:var(--acc)">${money(ventaMes)}</b></div>
-      <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);margin-top:6px;padding-top:6px"><b>Utilidad (venta − costo)</b><b style="color:${util>=0?'var(--ok)':'var(--bad)'}">${money(util)}</b></div>
+      <div class="row" style="justify-content:space-between"><span>− Compras</span><b>${money(comp)}</b></div>
+      <div class="row" style="justify-content:space-between"><span>− Gastos</span><b>${money(gas)}</b></div>
+      <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);margin-top:6px;padding-top:6px"><b>Resultado</b><b style="color:${util>=0?'var(--ok)':'var(--bad)'}">${money(util)}</b></div>
       <button class="btn acc full" style="margin-top:12px" onclick="cerrar()">Cerrar</button>`);
   },
   /* las pestañas van en dos filas para que no se salgan del cuadro */
